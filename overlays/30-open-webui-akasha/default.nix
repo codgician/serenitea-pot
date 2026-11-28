@@ -32,7 +32,11 @@ in
       # Apply patches to backend
       patches = (if (oldAttrs ? patches) then oldAttrs.patches else [ ]) ++ patches;
       postPatch = oldAttrs.postPatch + postPatch;
-      makeWrapperArgs = [ "--set FRONTEND_BUILD_DIR ${frontend}/share/open-webui" ];
+      makeWrapperArgs = [
+        "--set"
+        "FRONTEND_BUILD_DIR"
+        "${frontend}/share/open-webui"
+      ];
       passthru = oldAttrs.passthru // {
         inherit frontend;
       };
