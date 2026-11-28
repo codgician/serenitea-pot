@@ -125,7 +125,6 @@ in
         kdePackages.krecorder
         kdePackages.kwallet-pam
         kdePackages.partitionmanager
-        kdePackages.plasma-camera
         kdePackages.plasma-browser-integration
         kdePackages.plasma-keyboard
         krita
