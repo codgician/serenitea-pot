@@ -143,6 +143,11 @@ in
       };
       script = lib.concatStringsSep "\n" (
         lib.mapAttrsToList (name: avatar: ''
+          # Plasma and Hyprland leave symlinks here; AccountsService refuses to overwrite them.
+          icon=${lib.escapeShellArg "/var/lib/AccountsService/icons/${name}"}
+          if [[ -L "$icon" ]]; then
+            ${lib.getExe' pkgs.coreutils "unlink"} -- "$icon"
+          fi
           uid="$(${lib.getExe' pkgs.coreutils "id"} -u ${lib.escapeShellArg name})"
           ${lib.getExe' config.systemd.package "busctl"} call \
             org.freedesktop.Accounts \
