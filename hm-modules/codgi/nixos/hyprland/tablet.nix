@@ -218,23 +218,53 @@ let
           },
         })
 
+        local function dismiss_touch_overlays()
+          hl.exec_cmd(ipc .. "window-switcher close")
+          hl.exec_cmd(ipc .. "panel-close")
+          dismiss_touch_dock()
+        end
+
+        -- hyprgrass scales touch swipes to workspace_swipe_distance (300px), while
+        -- scroll_move shifts the tape in logical pixels; restore 1:1 touch tracking.
+        local touch_scroll_scale = 4.8
+        local mon = hl.get_monitor("${internalMonitor.output}")
+        local swipe_dist = tonumber(hl.get_config("gestures.workspace_swipe_distance")) or 300
+        if mon and mon.width and mon.scale and mon.scale > 0 and swipe_dist > 0 then
+          touch_scroll_scale = math.min(10.0, math.max(1.0, (mon.width / mon.scale) / swipe_dist))
+        end
+
         hl.plugin.hyprgrass.gesture({
           pattern = { kind = "swipe", fingers = 3, direction = "horizontal" },
           action = "scroll_move",
+          scale = touch_scroll_scale,
         })
         hl.plugin.hyprgrass.gesture({
           pattern = { kind = "swipe", fingers = 4, direction = "horizontal" },
           action = "workspace",
         })
-        hl.plugin.hyprgrass.gesture({
-          pattern = { kind = "swipe", fingers = 3, direction = "down" },
-          action = "close",
-        })
 
-        hl.plugin.hyprgrass.bind({
-          pattern = { kind = "swipe", fingers = 3, direction = "up" },
-          action = hl.dsp.exec_cmd(ipc .. "window-switcher"),
-        })
+        for _, fingers in ipairs({ 3, 4 }) do
+          hl.plugin.hyprgrass.bind({
+            pattern = { kind = "swipe", fingers = fingers, direction = "up" },
+            action = hl.dsp.exec_cmd(ipc .. "window-switcher"),
+          })
+          hl.plugin.hyprgrass.bind({
+            pattern = { kind = "swipe", fingers = fingers, direction = "down" },
+            action = dismiss_touch_overlays,
+          })
+        end
+        -- In Hyprland/hyprgrass, pinchout = fingers together (scale < 1) and pinchin = fingers apart (scale > 1).
+        for _, fingers in ipairs({ 4, 5 }) do
+          hl.plugin.hyprgrass.bind({
+            pattern = { kind = "pinch", fingers = fingers, direction = "pinchout" },
+            action = hl.dsp.exec_cmd(ipc .. "panel-open launcher"),
+          })
+          hl.plugin.hyprgrass.bind({
+            pattern = { kind = "pinch", fingers = fingers, direction = "pinchin" },
+            action = dismiss_touch_overlays,
+          })
+        end
+
         hl.plugin.hyprgrass.bind({
           pattern = { kind = "edge", origin = "down", direction = "up" },
           action = function()
@@ -260,10 +290,6 @@ let
         hl.plugin.hyprgrass.bind({
           pattern = { kind = "edge", origin = "up", direction = "down" },
           action = hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"),
-        })
-        hl.plugin.hyprgrass.bind({
-          pattern = { kind = "edge", origin = "left", direction = "right" },
-          action = hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"),
         })
         hl.plugin.hyprgrass.bind({
           pattern = { kind = "longpress", fingers = 3 },

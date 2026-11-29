@@ -177,7 +177,7 @@
       }
       {
         name = "float-dialogs";
-        match.class = "^(microsoft-identity-broker|xdg-desktop-portal-gtk|nwg-displays|hyprpwcenter|org\\.gnome\\.FileRoller|nm-connection-editor)$";
+        match.class = "^(microsoft-identity-broker|xdg-desktop-portal-gtk|nwg-displays|hyprpwcenter|org\\.gnome\\.FileRoller)$";
         float = true;
         center = true;
       }
@@ -233,7 +233,7 @@
     hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = 0 }))
     hl.bind(mainMod .. " + R",         hl.dsp.layout("colresize +conf"))
     hl.bind(mainMod .. " + SHIFT + R", hl.dsp.layout("colresize -conf"))
-    hl.bind(mainMod .. " + M",         hl.dsp.window.move({ workspace = "special:minimized", silent = true }))
+    hl.bind(mainMod .. " + M",         hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
     hl.bind(mainMod .. " + SHIFT + M", hl.dsp.workspace.toggle_special("minimized"))
 
     -- Window switching (Noctalia carousel switcher)
@@ -241,21 +241,41 @@
     hl.bind("ALT + SHIFT + Tab",     hl.dsp.exec_cmd(ipc .. "window-switcher hold reverse"))
     hl.bind(mainMod .. " + Tab",     hl.dsp.exec_cmd(ipc .. "window-switcher"))
 
-    -- Vertical trackpad gestures (horizontal 3fg scroll_move & 4fg workspace are in settings.gesture)
-    hl.gesture({
-      fingers = 3,
-      direction = "up",
-      action = function()
-        hl.exec_cmd(ipc .. "window-switcher")
-      end,
-    })
-    hl.gesture({
-      fingers = 3,
-      direction = "down",
-      action = function()
-        hl.exec_cmd(ipc .. "panel-toggle launcher")
-      end,
-    })
+    local function dismiss_shell()
+      hl.exec_cmd(ipc .. "window-switcher close")
+      hl.exec_cmd(ipc .. "panel-close")
+    end
+
+    -- Trackpad vertical & pinch gestures (3fg scroll_move & 4fg workspace are in settings.gesture).
+    -- In Hyprland/hyprgrass, pinchout = fingers together (scale < 1) and pinchin = fingers apart (scale > 1).
+    for _, fingers in ipairs({ 3, 4 }) do
+      hl.gesture({
+        fingers = fingers,
+        direction = "up",
+        action = function()
+          hl.exec_cmd(ipc .. "window-switcher")
+        end,
+      })
+      hl.gesture({
+        fingers = fingers,
+        direction = "down",
+        action = dismiss_shell,
+      })
+    end
+    for _, fingers in ipairs({ 4, 5 }) do
+      hl.gesture({
+        fingers = fingers,
+        direction = "pinchout",
+        action = function()
+          hl.exec_cmd(ipc .. "panel-open launcher")
+        end,
+      })
+      hl.gesture({
+        fingers = fingers,
+        direction = "pinchin",
+        action = dismiss_shell,
+      })
+    end
 
     -- Focus & column order
     hl.bind(mainMod .. " + left",          hl.dsp.focus({ direction = "left" }))

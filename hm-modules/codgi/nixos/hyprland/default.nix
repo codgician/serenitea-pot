@@ -229,7 +229,6 @@ in
           file-roller
           loupe
           nautilus
-          networkmanagerapplet
           nwg-displays
           papers
           playerctl

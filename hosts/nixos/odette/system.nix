@@ -73,15 +73,19 @@ in
 
   home-manager.users.codgi = {
     codgician.codgi = {
+      antigravity = {
+        enable = true;
+        cli.enable = true;
+      };
       bilibili = {
         enable = true;
         gpuAcceleration = "intel";
       };
       claude-code.enable = true;
-      codex = {
-        enable = true;
-        package = pkgs.codex-wrapped;
-      };
+      # codex = {
+      #   enable = true;
+      #   package = pkgs.codex-wrapped;
+      # };
       dev = {
         haskell.enable = true;
         nix.enable = true;
