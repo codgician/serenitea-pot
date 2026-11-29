@@ -65,13 +65,7 @@ in
         };
       };
 
-      desktopManager.gnome = {
-        enable = true;
-        extraGSettingsOverrides = ''
-          [org.gnome.mutter]
-          experimental-features=['scale-monitor-framebuffer', 'xwayland-native-scaling']
-        '';
-      };
+      desktopManager.gnome.enable = true;
 
       gnome = {
         core-apps.enable = true;

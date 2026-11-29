@@ -9,27 +9,8 @@ in
 {
   codgician = {
     services = {
-      fcitx5.enable = true;
       nixos-vscode-server.enable = true;
-      hyprland = {
-        enable = true;
-        inherit wallpaper;
-        monitors = [
-          {
-            output = "eDP-1";
-            mode = "2256x1504@60";
-            position = "auto";
-            # 188/120 divides 2256x1504 evenly into 1440x960; 1.5 leaves an unfilled right/bottom strip.
-            scale = 1.566667;
-          }
-          {
-            output = "";
-            mode = "preferred";
-            position = "auto";
-            scale = "auto";
-          }
-        ];
-      };
+      gnome.enable = true;
       rasdaemon.enable = true;
       intune = {
         enable = true;
@@ -107,12 +88,12 @@ in
         enable = true;
         defaultProfile = "github-copilot";
       };
-      hyprland = {
+      gnome = {
         inherit wallpaper;
         favoriteApps = [
           "org.gnome.Nautilus.desktop"
           "microsoft-edge.desktop"
-          "com.mitchellh.ghostty.desktop"
+          "org.gnome.Console.desktop"
           "code.desktop"
           "teams-for-linux.desktop"
         ];
@@ -139,7 +120,7 @@ in
     xdg.configFile."mimeapps.list".force = true;
 
     # Match odette's ELAN haptic touchpad preference (no tap-to-click).
-    wayland.windowManager.hyprland.settings.config.input.touchpad.tap_to_click = lib.mkForce false;
+    dconf.settings."org/gnome/desktop/peripherals/touchpad".tap-to-click = lib.mkForce false;
 
     home.stateVersion = "26.05";
     home.packages = with pkgs; [
@@ -201,10 +182,9 @@ in
 
   networking.hostId = "000de77e";
 
-  # Chromium falls back to the basic plaintext store on Hyprland without an explicit backend.
   environment.systemPackages = with pkgs; [
-    (google-chrome.override { commandLineArgs = "--password-store=gnome-libsecret"; })
-    (microsoft-edge.override { commandLineArgs = "--password-store=gnome-libsecret"; })
+    google-chrome
+    microsoft-edge
   ];
 
   zramSwap.enable = true;

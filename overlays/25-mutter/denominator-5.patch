@@ -1,0 +1,96 @@
+Upstream MR: https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/5244
+Commit: e1b177608df3e5dcfe40abcac3fea148f6f1914a ("backends/monitor: Offer perfect fractional scales up to denominator 5")
+
+diff --git a/src/backends/meta-monitor.c b/src/backends/meta-monitor.c
+--- a/src/backends/meta-monitor.c
++++ b/src/backends/meta-monitor.c
+@@ -30,7 +30,12 @@
+ #include "backends/meta-backlight-private.h"
+ #include "core/boxes-private.h"
+ 
+-#define MAX_DENOMINATOR 4
++/* Denominator limit for the scales offered to users (and accepted from
++ * stored configurations): every n/d that divides the mode perfectly. */
++#define MAX_DENOMINATOR 5
++/* Denominator limit for the automatically chosen default scale. Kept at
++ * the historical value so no out-of-the-box default changes. */
++#define MAX_DEFAULT_DENOMINATOR 4
+ #define MIN_INTEGER_SCALE 1
+ #define MAX_INTEGER_SCALE 4
+ #define MINIMUM_LOGICAL_AREA (600 * 600)
+@@ -2443,6 +2448,11 @@
+ #define UI_SCALE_LARGE_TARGET_DPI 110
+ #define UI_SCALE_LARGE_MIN_SIZE_INCHES 20
+ 
++static float * calculate_supported_scales (MetaMonitorMode             *monitor_mode,
++                                           MetaMonitorScalesConstraint  constraints,
++                                           int                          max_denominator,
++                                           int                         *n_supported_scales);
++
+ static float
+ calculate_scale (MetaMonitor                *monitor,
+                  MetaMonitorMode            *monitor_mode,
+@@ -2483,10 +2493,10 @@
+   if (constraints & META_MONITOR_SCALES_CONSTRAINT_NO_FRAC)
+     perfect_scale -= 0.125f;
+ 
+-  /* We'll only be considering the supported scale factors */
+-  scales = meta_monitor_calculate_supported_scales (monitor, monitor_mode,
+-                                                    constraints,
+-                                                    &n_scales);
++  /* We'll only be considering the supported scale factors, limited to
++   * the historical set so automatic defaults stay unchanged. */
++  scales = calculate_supported_scales (monitor_mode, constraints,
++                                       MAX_DEFAULT_DENOMINATOR, &n_scales);
+   best_scale = scales[0];
+   for (int i = 0; i < n_scales; i++)
+     {
+@@ -2677,13 +2687,12 @@
+          0;
+ }
+ 
+-float *
+-meta_monitor_calculate_supported_scales (MetaMonitor                 *monitor,
+-                                         MetaMonitorMode             *monitor_mode,
+-                                         MetaMonitorScalesConstraint  constraints,
+-                                         int                         *n_supported_scales)
++static float *
++calculate_supported_scales (MetaMonitorMode             *monitor_mode,
++                            MetaMonitorScalesConstraint  constraints,
++                            int                          max_denominator,
++                            int                         *n_supported_scales)
+ {
+-  int max_denominator;
+   int width, height;
+   GArray *supported_scales;
+ 
+@@ -2691,9 +2700,8 @@
+ 
+   meta_monitor_mode_get_resolution (monitor_mode, &width, &height);
+ 
+-  max_denominator =
+-    (constraints & META_MONITOR_SCALES_CONSTRAINT_NO_FRAC) ? 1 :
+-    MAX_DENOMINATOR;
++  if (constraints & META_MONITOR_SCALES_CONSTRAINT_NO_FRAC)
++    max_denominator = 1;
+ 
+   for_each_scale (width, height,
+                   max_denominator,
+@@ -2714,7 +2722,17 @@
+   *n_supported_scales = supported_scales->len;
+   return (float *) g_array_free (supported_scales, FALSE);
+ }
+ 
++float *
++meta_monitor_calculate_supported_scales (MetaMonitor                 *monitor,
++                                         MetaMonitorMode             *monitor_mode,
++                                         MetaMonitorScalesConstraint  constraints,
++                                         int                         *n_supported_scales)
++{
++  return calculate_supported_scales (monitor_mode, constraints,
++                                     MAX_DENOMINATOR, n_supported_scales);
++}
++
+ MetaMonitorModeSpec *
+ meta_monitor_mode_get_spec (MetaMonitorMode *monitor_mode)
+ {
