@@ -54,10 +54,7 @@ in
 
   home-manager.users.codgi = {
     codgician.codgi = {
-      antigravity = {
-        enable = true;
-        cli.enable = true;
-      };
+      antigravity-cli.enable = true;
       bilibili = {
         enable = true;
         gpuAcceleration = "intel";

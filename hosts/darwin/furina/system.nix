@@ -14,10 +14,7 @@
     { pkgs, ... }:
     {
       codgician.codgi = {
-        antigravity = {
-          enable = true;
-          cli.enable = true;
-        };
+        antigravity-cli.enable = true;
         claude-code.enable = true;
         codex = {
           enable = true;
