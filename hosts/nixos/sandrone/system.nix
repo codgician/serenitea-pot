@@ -2,9 +2,8 @@
 {
   codgician = {
     services = {
-      fcitx5.enable = true;
+      gnome.enable = true;
       nixos-vscode-server.enable = true;
-      plasma.enable = true;
     };
 
     system = {
@@ -34,7 +33,6 @@
       herdr.enable = true;
       mcp.enable = true;
       oh-my-pi.enable = true;
-      plasma.scale = 1;
       pwsh.enable = true;
       ssh.enable = true;
       tmux.enable = true;
@@ -54,7 +52,8 @@
   boot.loader.efi.canTouchEfiVariables = true;
   boot.plymouth = {
     enable = true;
-    theme = "breeze";
+    theme = "nixos-bgrt";
+    themePackages = [ pkgs.nixos-bgrt-plymouth ];
   };
 
   i18n.supportedLocales = [
