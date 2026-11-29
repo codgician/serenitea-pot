@@ -114,6 +114,7 @@ in
         };
         settings.meta = {
           back = "f1";
+          backspace = "delete";
           refresh = "f2";
           zoom = "f3";
           scale = "f4";
