@@ -8,6 +8,7 @@
 let
   cfg = config.codgician.codgi.hyprland;
   types = lib.types;
+  hasGhostty = config.codgician.codgi.ghostty.enable;
 
   defaultWallpaper = "${pkgs.hyprland}/share/hypr/wall2.png";
   effectiveWallpaper = if cfg.wallpaper != null then cfg.wallpaper else defaultWallpaper;
@@ -70,8 +71,8 @@ in
       default = [
         "org.gnome.Nautilus.desktop"
         "firefox.desktop"
-        "com.mitchellh.ghostty.desktop"
       ]
+      ++ lib.optional hasGhostty "com.mitchellh.ghostty.desktop"
       ++ (lib.optional (config.codgician.codgi.vscode.enable or false) "code.desktop");
       description = "List of .desktop file names to pin in the Noctalia dock and launcher.";
     };
@@ -88,6 +89,7 @@ in
       inherit
         lib
         effectiveWallpaper
+        hasGhostty
         hasIioSensor
         pinnedIds
         userAvatar
@@ -100,6 +102,7 @@ in
         lib
         osConfig
         pkgs
+        hasGhostty
         hasIioSensor
         internalMonitor
         ;
@@ -128,7 +131,6 @@ in
           };
         };
         "uwsm/env".source = "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
-        "xdg-terminals.list".text = "com.mitchellh.ghostty.desktop\n";
       };
       dataFile = lib.optionalAttrs (hasIioSensor && hasFcitx5) {
         "fcitx5/lua/imeapi/extensions/tablet-osk.lua".text = tablet.fcitx5OskExtension;
@@ -218,10 +220,7 @@ in
         gtk.enable = true;
         x11.enable = true;
       };
-      sessionVariables = {
-        NIXOS_OZONE_WL = "1";
-        TERMINAL = "ghostty";
-      };
+      sessionVariables.NIXOS_OZONE_WL = "1";
       packages =
         with pkgs;
         [
@@ -244,22 +243,8 @@ in
       '';
     };
 
-    programs.ghostty = {
-      enable = true;
-      enableZshIntegration = true;
-      settings = {
-        font-family = "Cascadia Mono PL";
-        font-size = 11;
-        # Matches Noctalia's ghostty template so apply.sh leaves this Nix symlink intact.
-        theme = "noctalia";
-        background-opacity = 0.90;
-        gtk-titlebar-style = "tabs";
-        window-decoration = "auto";
-        window-padding-x = 10;
-        window-padding-y = 8;
-        confirm-close-surface = false;
-      };
-    };
+    # Matches Noctalia's Ghostty template so apply.sh leaves the Nix symlink intact.
+    programs.ghostty.settings = lib.mkIf hasGhostty { theme = "noctalia"; };
 
     services.gpg-agent.pinentry.package = pkgs.pinentry-gnome3;
 

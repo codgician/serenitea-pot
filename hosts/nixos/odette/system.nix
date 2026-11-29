@@ -73,6 +73,7 @@ in
         rust.enable = true;
       };
 
+      ghostty.enable = true;
       pi-coding-agent.enable = true;
       git = {
         enable = true;
@@ -93,7 +94,7 @@ in
         favoriteApps = [
           "org.gnome.Nautilus.desktop"
           "microsoft-edge.desktop"
-          "org.gnome.Console.desktop"
+          "com.mitchellh.ghostty.desktop"
           "code.desktop"
           "teams-for-linux.desktop"
         ];

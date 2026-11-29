@@ -1,6 +1,7 @@
 {
   lib,
   effectiveWallpaper,
+  hasGhostty,
   hasIioSensor,
   oskCtl,
   pinnedIds,
@@ -45,9 +46,9 @@
           "gtk4"
           "qt"
           "kcolorscheme"
-          "ghostty"
           "hyprland"
-        ];
+        ]
+        ++ lib.optional hasGhostty "ghostty";
       };
     };
 

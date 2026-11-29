@@ -92,11 +92,11 @@ in
         package = pkgs.gnomeExtensions.gsconnect;
       };
 
-      # Enable "Open in Terminal" context menu in Nautilus.
-      nautilus-open-any-terminal = {
-        enable = true;
-        terminal = "kgx";
-      };
+      # Leave the Console default unlocked so users can choose their own terminal.
+      nautilus-open-any-terminal.enable = true;
+      dconf.profiles.user.databases = [
+        { settings."com/github/stunkymonkey/nautilus-open-any-terminal".terminal = "kgx"; }
+      ];
     };
 
     # Prefer native IBus with Rime-Ice under GNOME unless Fcitx 5 is explicitly enabled.
