@@ -46,6 +46,7 @@ in
         { package = pkgs.gnomeExtensions.blur-my-shell; }
         { package = pkgs.gnomeExtensions.dash-to-dock; }
         { package = pkgs.gnomeExtensions.gsconnect; }
+        { package = pkgs.gnomeExtensions.rounded-window-corners-native; }
         { package = pkgs.gnomeExtensions.touchup; }
       ];
     };
@@ -196,7 +197,7 @@ in
 
       "org/gnome/shell/extensions/blur-my-shell/dash-to-dock" = {
         blur = true;
-        static-blur = true;
+        static-blur = false;
         override-background = true;
         style-dash-to-dock = lib.hm.gvariant.mkInt32 0;
       };

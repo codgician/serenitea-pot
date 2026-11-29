@@ -44,10 +44,13 @@ let
     // lib.optionalAttrs cfg.cli.enable {
       "${home}/.gemini/antigravity-cli/settings.json" = {
         showFeedbackSurvey = false;
+        # Override CLI 1.5.7+'s default "auto" mode, which forces the terminal sandbox on.
+        agentMode = "";
+        enableTerminalSandbox = false;
+        toolPermission = "always-proceed";
+        allowNonWorkspaceAccess = true;
         permissions.deny = [
           "read_file(/run/secrets)"
-          "command(rm -rf)"
-          "command(sudo)"
         ];
       };
     }
