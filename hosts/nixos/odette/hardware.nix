@@ -1,10 +1,14 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   chromeosUcm = pkgs.redrix.chromeos-ucm;
   pipewireWithChromeosUcm = pkgs.pipewire.override {
     alsa-lib = pkgs.alsa-lib.override { alsa-ucm-conf = chromeosUcm; };
   };
-  rustFp = pkgs.nur.repos.codgician.rust-fp;
 in
 
 {
@@ -104,7 +108,12 @@ in
       SUBSYSTEM=="hidraw", KERNELS=="0018:04F3:323B.*", DRIVERS=="hid-multitouch", TAG+="systemd", ENV{SYSTEMD_WANTS}+="elan-haptune.service"
       SUBSYSTEM=="pci", KERNEL=="0000:00:19.1", ATTR{power/control}="on"
     '';
-    dbus.packages = [ rustFp ];
+    fprintd = {
+      enable = true;
+      # Opt in interactive PAM services explicitly instead of exposing sshd/cups.
+      enablePam = false;
+      package = pkgs.fprintd-chromium;
+    };
     keyd = {
       enable = true;
       keyboards.redrix = {
@@ -200,12 +209,22 @@ in
     powertop
     nvtopPackages.intel
     fw-ectool
-    rustFp
   ];
 
-  security.tpm2 = {
-    enable = true;
-    pkcs11.enable = true;
+  security = {
+    pam.services = {
+      # gdm.nix hardcodes pkgs.fprintd instead of config.services.fprintd.package.
+      gdm-fingerprint.rules.auth.fprintd.modulePath =
+        lib.mkForce "${config.services.fprintd.package}/lib/security/pam_fprintd.so";
+      polkit-1.fprintAuth = true;
+      sudo.fprintAuth = true;
+      sudo-i.fprintAuth = true;
+    };
+
+    tpm2 = {
+      enable = true;
+      pkcs11.enable = true;
+    };
   };
 
   hardware = {
@@ -237,16 +256,15 @@ in
 
   powerManagement.cpuFreqGovernor = "powersave";
 
-  systemd.services.rust-fp-dbus-interface = {
-    description = "Provide fingerprint enrollment and matching over D-Bus";
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      Type = "exec";
-      ExecStart = "${rustFp}/bin/rust-fp-dbus-interface";
-      Restart = "on-failure";
-      RestartSec = 3;
-    };
-  };
+  codgician.system.impermanence.extraItems = [
+    {
+      path = "/var/lib/fprint";
+      type = "directory";
+      user = "root";
+      group = "root";
+      mode = "0700";
+    }
+  ];
 
   # Touchpad thresholds live in volatile firmware state that i2c-hid resets on
   # every suspend/hibernate without re-enumerating the device. udev applies
