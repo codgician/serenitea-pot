@@ -6,6 +6,8 @@
 }:
 let
   cfg = config.codgician.system.common;
+  inherit (pkgs.stdenvNoCC.hostPlatform) isDarwin;
+  ghostty = if isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
 in
 {
   options.codgician.system.common = {
@@ -27,7 +29,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ pkgs.ghostty.terminfo ];
+    environment.systemPackages = [ ghostty.terminfo ];
 
     # Set up nix-direnv
     programs.direnv.nix-direnv.enable = true;
