@@ -59,9 +59,8 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
-    # No 26.11 release branch yet; master tracks 26.11.
     home-manager = {
-      url = "github:nix-community/home-manager";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
