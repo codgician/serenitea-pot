@@ -24,6 +24,7 @@ in
         background-opacity = 0.85;
         background-blur = true;
         gtk-titlebar-style = "tabs";
+        gtk-wide-tabs = false;
         window-decoration = "auto";
         window-padding-x = 10;
         window-padding-y = 8;

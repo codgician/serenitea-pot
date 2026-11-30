@@ -106,6 +106,7 @@ in
       # Window manager preferences
       "org/gnome/desktop/wm/preferences" = {
         button-layout = "appmenu:minimize,maximize,close";
+        mouse-button-modifier = "<Super>";
       };
 
       "org/gnome/mutter" = {

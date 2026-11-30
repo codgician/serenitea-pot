@@ -16,12 +16,8 @@ in
         user = "codgi";
       };
 
-      fcitx5.enable = true;
+      gnome.enable = true;
       nixos-vscode-server.enable = true;
-      plasma = {
-        enable = true;
-        inherit wallpaper;
-      };
 
       sing-box = {
         enable = true;
@@ -126,6 +122,8 @@ in
     in
     {
       codgician.codgi = {
+        antigravity-cli.enable = true;
+        antigravity-ide.enable = true;
         bilibili = {
           enable = true;
           gpuAcceleration = "nvidia";
@@ -162,20 +160,15 @@ in
           };
         };
 
-        plasma = {
+        ghostty.enable = true;
+        gnome = {
           inherit wallpaper;
-          scale = 1.5;
-          krdp = {
-            enable = true;
-            port = 3389;
-            quality = 75;
-          };
-          launchers = [
-            "applications:org.kde.dolphin.desktop"
-            "applications:microsoft-edge.desktop"
-            "applications:org.kde.konsole.desktop"
-            "applications:code.desktop"
-            "applications:teams-for-linux.desktop"
+          favoriteApps = [
+            "org.gnome.Nautilus.desktop"
+            "microsoft-edge.desktop"
+            "com.mitchellh.ghostty.desktop"
+            "code.desktop"
+            "teams-for-linux.desktop"
           ];
         };
 
@@ -186,6 +179,11 @@ in
         tmux.enable = true;
         vscode.enable = true;
         zsh.enable = true;
+      };
+
+      dconf.settings."org/gnome/desktop/remote-desktop/rdp" = {
+        enable = true;
+        view-only = false;
       };
 
       # Set Microsoft Edge as default browser
