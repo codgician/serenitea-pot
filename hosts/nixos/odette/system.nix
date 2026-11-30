@@ -88,6 +88,7 @@ in
       };
       gnome = {
         inherit wallpaper;
+        touchScreen = true;
         favoriteApps = [
           "org.gnome.Nautilus.desktop"
           "microsoft-edge.desktop"
@@ -103,10 +104,6 @@ in
       vscode.enable = true;
       zsh.enable = true;
     };
-
-    programs.gnome-shell.extensions = [
-      { package = pkgs.nur.repos.codgician.spin-my-screen; }
-    ];
 
     # Set Microsoft Edge as default browser
     xdg.mimeApps = {

@@ -19,6 +19,8 @@ in
       description = "Enable dotfiles for GNOME desktop.";
     };
 
+    touchScreen = lib.mkEnableOption "GNOME touchscreen extensions";
+
     favoriteApps = lib.mkOption {
       type = types.listOf types.str;
       default = [
@@ -47,7 +49,10 @@ in
         { package = pkgs.gnomeExtensions.dash-to-dock; }
         { package = pkgs.gnomeExtensions.gsconnect; }
         { package = pkgs.gnomeExtensions.rounded-window-corners-native; }
+      ]
+      ++ lib.optionals cfg.touchScreen [
         { package = pkgs.gnomeExtensions.touchup; }
+        { package = pkgs.nur.repos.codgician.spin-my-screen; }
       ];
     };
 
@@ -144,7 +149,7 @@ in
 
         # Appearance
         dash-max-icon-size = lib.hm.gvariant.mkInt32 48;
-        custom-theme-shrink = true;
+        custom-theme-shrink = false;
         running-indicator-style = "DOTS";
 
         # Use FIXED transparency with 0 opacity so blur-my-shell can handle the blur
@@ -162,7 +167,7 @@ in
       };
 
       # TouchUp: iPadOS/Android-style gestures, OSK enhancements, and touch navigation
-      "org/gnome/shell/extensions/touchup" = {
+      "org/gnome/shell/extensions/touchup" = lib.mkIf cfg.touchScreen {
         navigation-bar-enabled = true;
         navigation-bar-mode = "gestures";
         # Only activate the bottom capture bar in touch mode so desktop mouse
