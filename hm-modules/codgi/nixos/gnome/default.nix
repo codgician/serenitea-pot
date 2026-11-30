@@ -56,7 +56,6 @@ in
     dconf.settings = {
       # Desktop interface - behavior settings only
       "org/gnome/desktop/interface" = {
-        color-scheme = "prefer-dark";
         clock-format = "12h";
         clock-show-weekday = true;
         enable-hot-corners = false;
@@ -269,10 +268,10 @@ in
       };
     };
 
-    # GTK theme configuration (works for both GTK3 and GTK4)
-    # This module handles cursor, icons, and theme - sets dconf keys automatically
+    # Keep GTK4/libadwaita native; bring legacy GTK3 apps closer to it.
     gtk = {
       enable = true;
+      colorScheme = "dark";
 
       # Cursor theme and size (sets org/gnome/desktop/interface cursor-theme & cursor-size)
       cursorTheme = {
@@ -292,17 +291,13 @@ in
         package = pkgs.adw-gtk3;
       };
 
-      gtk4.theme = config.gtk.theme;
-
       # GTK3 settings
       gtk3.extraConfig = {
-        gtk-application-prefer-dark-theme = true;
         gtk-decoration-layout = "appmenu:minimize,maximize,close";
       };
 
       # GTK4 settings
       gtk4.extraConfig = {
-        gtk-application-prefer-dark-theme = true;
         gtk-decoration-layout = "appmenu:minimize,maximize,close";
       };
     };

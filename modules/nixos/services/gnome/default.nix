@@ -119,7 +119,7 @@ in
       QT_WAYLAND_DECORATION = "adwaita";
     };
 
-    # Unify Qt5/Qt6 look and Wayland decorations with GNOME Adwaita.
+    # Approximate GNOME's dark appearance in Qt Widgets.
     qt = {
       enable = true;
       platformTheme = "gnome";
