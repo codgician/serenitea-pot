@@ -104,6 +104,10 @@ in
       zsh.enable = true;
     };
 
+    programs.gnome-shell.extensions = [
+      { package = pkgs.nur.repos.codgician.spin-my-screen; }
+    ];
+
     # Set Microsoft Edge as default browser
     xdg.mimeApps = {
       enable = true;

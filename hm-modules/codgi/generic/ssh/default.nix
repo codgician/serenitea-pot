@@ -6,6 +6,7 @@
 }:
 let
   cfg = config.codgician.codgi.ssh;
+  pubKeys = import (lib.codgician.secretsDir + "/pubkeys.nix");
   # Host name -> domain suffix.
   mkHosts = attrs: lib.mapAttrs (name: domain: { hostname = "${name}.${domain}"; } // attrs);
   trusted = {
@@ -48,6 +49,19 @@ in
       // mkHosts { user = "root"; } {
         lumidouce = "lan";
         qiaoying = "cdu";
+      };
+    };
+
+    # gcr-ssh-agent only preloads keys with matching ~/.ssh/*.pub files
+    # (entries without a corresponding private key are silently skipped).
+    home.file = {
+      ".ssh/id_ed25519.pub" = {
+        text = "${builtins.elemAt pubKeys.users.codgi 0}\n";
+        force = true;
+      };
+      ".ssh/work_ed25519.pub" = {
+        text = "${builtins.elemAt pubKeys.users.shijiazhang 0}\n";
+        force = true;
       };
     };
 

@@ -168,8 +168,10 @@ in
         # Only activate the bottom capture bar in touch mode so desktop mouse
         # clicks/drags along the bottom 22px (status bars, dock) aren't intercepted.
         navigation-bar-ignore-touch-mode = false;
-        navigation-bar-gestures-reserve-space = false;
-        navigation-bar-gestures-invisible-mode = "never";
+        # Reserve space so TouchUp disables its periodic pick_color() brightness sampler,
+        # which otherwise trips a GNOME Shell 51 NULL-surface SIGSEGV on screen rotation.
+        navigation-bar-gestures-reserve-space = true;
+        navigation-bar-gestures-invisible-mode = "when-not-in-touch-mode";
         navigation-bar-primary-monitor-follows-navbar = false;
 
         desktop-background-gestures-enabled = true;
