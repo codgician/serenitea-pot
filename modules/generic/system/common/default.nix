@@ -27,6 +27,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    environment.systemPackages = [ pkgs.ghostty.terminfo ];
+
     # Set up nix-direnv
     programs.direnv.nix-direnv.enable = true;
 
