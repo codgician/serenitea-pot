@@ -9,12 +9,8 @@ in
 {
   codgician = {
     services = {
-      fcitx5.enable = true;
+      gnome.enable = true;
       nixos-vscode-server.enable = true;
-      plasma = {
-        enable = true;
-        inherit wallpaper;
-      };
     };
 
     system = {
@@ -40,12 +36,18 @@ in
         nix.enable = true;
         rust.enable = true;
       };
+      ghostty.enable = true;
       git.enable = true;
       mcp.enable = true;
       oh-my-pi.enable = true;
-      plasma = {
+      gnome = {
         inherit wallpaper;
-        scale = 2;
+        favoriteApps = [
+          "org.gnome.Nautilus.desktop"
+          "firefox.desktop"
+          "com.mitchellh.ghostty.desktop"
+          "code.desktop"
+        ];
       };
       pwsh.enable = true;
       ssh.enable = true;
@@ -88,7 +90,6 @@ in
     firefox-bin
     google-chrome
     virt-manager
-    kitty
   ];
 
   zramSwap.enable = true;
