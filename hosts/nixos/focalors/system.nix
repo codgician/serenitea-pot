@@ -1,10 +1,14 @@
 { lib, pkgs, ... }:
 let
-  wallpaper =
-    (pkgs.fetchurl {
-      url = "https://web.archive.org/web/20240727142306if_/https://cdn.dynamicwallpaper.club/wallpapers/zt6aeujg1pn/Furina.heic";
-      sha256 = "1n8ckyhkbsadilwx171kyw44ivp0z7dhz837p1f5jy3zh811bab6";
-    }).outPath;
+  heic = pkgs.fetchurl {
+    url = "https://web.archive.org/web/20240727142306if_/https://cdn.dynamicwallpaper.club/wallpapers/zt6aeujg1pn/Furina.heic";
+    sha256 = "1n8ckyhkbsadilwx171kyw44ivp0z7dhz837p1f5jy3zh811bab6";
+  };
+  # GNOME's glycin rejects this HEIC (unspecified CICP primaries); it holds a dark (-1) and a light (-2) image.
+  wallpaper = pkgs.runCommand "furina.jpg" { } ''
+    ${lib.getBin pkgs.libheif}/bin/heif-dec --quiet -q 95 ${heic} furina.jpg
+    mv furina-1.jpg $out
+  '';
 in
 {
   codgician = {
@@ -36,19 +40,10 @@ in
         nix.enable = true;
         rust.enable = true;
       };
-      ghostty.enable = true;
       git.enable = true;
       mcp.enable = true;
       oh-my-pi.enable = true;
-      gnome = {
-        inherit wallpaper;
-        favoriteApps = [
-          "org.gnome.Nautilus.desktop"
-          "firefox.desktop"
-          "com.mitchellh.ghostty.desktop"
-          "code.desktop"
-        ];
-      };
+      gnome = { inherit wallpaper; };
       pwsh.enable = true;
       ssh.enable = true;
       tmux.enable = true;
