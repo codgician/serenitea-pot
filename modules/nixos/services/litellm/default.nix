@@ -31,80 +31,10 @@ let
     };
   };
 
-  # Transform registry models to LiteLLM model_list format
-  mkLiteLLMModel = m: {
-    model_name = m.model;
-    model_info = m.litellmModelInfo // {
-      access_groups = m.tags;
-    };
-    litellm_params = m.litellmParams;
+  routing = import ./routing.nix {
+    inherit lib;
+    models = config.codgician.models.all;
   };
-
-  claudeModelsByDeployment = lib.mapAttrs' (
-    name: model: lib.nameValuePair (lib.removePrefix "anthropic/" model.litellmParams.model) name
-  ) config.codgician.models.byProvider.claude;
-
-  # Keep one public model/alias: subscription quota, direct API, then Azure.
-  allModels = lib.concatMap (
-    m:
-    let
-      model = mkLiteLLMModel m;
-      claudeModel = claudeModelsByDeployment.${m.model} or null;
-    in
-    if m.provider == "claude" then
-      [
-        (
-          model
-          // {
-            litellm_params = model.litellm_params // {
-              order = 1;
-            };
-          }
-        )
-        (
-          model
-          // {
-            litellm_params = model.litellm_params // {
-              api_key = "os.environ/ANTHROPIC_API_KEY";
-              order = 2;
-            };
-          }
-        )
-      ]
-    else if m.provider == "azure" && claudeModel != null then
-      [
-        (
-          model
-          // {
-            model_name = claudeModel;
-            litellm_params = model.litellm_params // {
-              order = 3;
-            };
-          }
-        )
-      ]
-    else
-      [ model ]
-  ) config.codgician.models.all;
-  aliasMap = lib.foldl' (
-    acc: m: acc // (lib.genAttrs m.aliases (_: m.model))
-  ) { } config.codgician.models.all;
-
-  retryPolicy = {
-    BadRequestErrorRetries = 0;
-    NotFoundErrorRetries = 0;
-    ContentPolicyViolationErrorRetries = 0;
-    RateLimitErrorRetries = 1;
-    TimeoutErrorRetries = 1;
-    InternalServerErrorRetries = 1;
-    ServiceUnavailableErrorRetries = 1;
-  };
-
-  # Group policies replace, rather than merge with, the shared policy in LiteLLM.
-  modelGroupRetryPolicies = lib.genAttrs (map (model: model.model_name) (
-    builtins.filter (model: model.model_info.mode == "image_generation") allModels
-  )) (_: retryPolicy // { TimeoutErrorRetries = 0; });
-
   # Cap upstream wait. Reverse proxy gets a margin so LiteLLM trips first.
   requestTimeout = 600;
   reverseProxyTimeout = requestTimeout + 30;
@@ -135,20 +65,20 @@ let
       drop_params = true;
       modify_params = true;
       # Normalize request names before the router stamps spend metadata.
-      model_alias_map = aliasMap;
+      model_alias_map = routing.aliasMap;
       request_timeout = requestTimeout;
       stream = true;
     };
     router_settings = {
       # Keep aliases discoverable in /v1/models.
-      model_group_alias = aliasMap;
+      model_group_alias = routing.aliasMap;
       # Anthropic reports exhausted credits as HTTP 400; allow the next order.
       fallback_on_unsupported_params = true;
       num_retries = 1;
-      retry_policy = retryPolicy;
-      model_group_retry_policy = modelGroupRetryPolicies;
+      retry_policy = routing.retryPolicy;
+      model_group_retry_policy = routing.modelGroupRetryPolicies;
     };
-    model_list = allModels;
+    model_list = routing.modelList;
   };
 
   # The container reaches Redis and PostgreSQL through sockets mounted from the host.
