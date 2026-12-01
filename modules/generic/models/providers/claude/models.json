@@ -285,28 +285,6 @@
       "reasoning"
     ]
   },
-  "claude-sonnet-4.5": {
-    "aliases": [
-      "claude-sonnet-4-5",
-      "claude-sonnet-4-5-20250929"
-    ],
-    "contextWindow": 200000,
-    "maxInputTokens": 200000,
-    "maxOutputTokens": 64000,
-    "mode": "chat",
-    "path": "claude-sonnet-4-5-20250929",
-    "reasoningEfforts": [],
-    "supportedEndpoints": [
-      "/v1/messages"
-    ],
-    "supports": [
-      "toolCalls",
-      "parallelToolCalls",
-      "structuredOutputs",
-      "vision",
-      "reasoning"
-    ]
-  },
   "claude-sonnet-4.6": {
     "aliases": [
       "claude-sonnet-4-6"

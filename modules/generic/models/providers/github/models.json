@@ -1,4 +1,40 @@
 {
+  "gemini-4-neon": {
+    "contextWindow": 1048576,
+    "cost": {
+      "cacheRead": 0.15,
+      "cacheWrite": 0,
+      "input": 3,
+      "output": 15,
+      "tiers": [
+        {
+          "cacheRead": 0.15,
+          "cacheWrite": 0,
+          "input": 3,
+          "inputTokensAbove": 200000,
+          "output": 15
+        }
+      ]
+    },
+    "maxInputTokens": 983040,
+    "maxOutputTokens": 65536,
+    "mode": "chat",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "supportedEndpoints": [
+      "/v1/chat/completions"
+    ],
+    "supports": [
+      "toolCalls",
+      "parallelToolCalls",
+      "vision",
+      "reasoning"
+    ]
+  },
   "gpt-5.3-codex": {
     "contextWindow": 400000,
     "cost": {
