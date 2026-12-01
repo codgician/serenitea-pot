@@ -48,9 +48,8 @@
       };
     };
 
-    # No 26.11 release branch yet; master tracks 26.11.
     darwin = {
-      url = "github:lnl7/nix-darwin";
+      url = "github:lnl7/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
