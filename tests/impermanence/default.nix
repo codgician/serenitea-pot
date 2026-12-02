@@ -1,4 +1,4 @@
-# Impermanence wipe-on-shutdown integration tests
+# Impermanence root wipe integration tests
 {
   lib,
   pkgs,
@@ -65,7 +65,7 @@ let
       };
     };
 
-  # Btrfs machine base for btrfs wipe-on-shutdown tests
+  # Btrfs machine base for btrfs wipe-on-boot tests
   btrfsMachineBase =
     { lib, pkgs, ... }:
     {
@@ -86,6 +86,8 @@ let
         loader.timeout = 0;
         loader.efi.canTouchEfiVariables = true;
         supportedFilesystems = [ "btrfs" ];
+        # The first boot has no /dev/vdb1 yet; test instrumentation would wait 300s for it.
+        initrd.systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce "10s";
       };
 
       environment.systemPackages = [
@@ -96,7 +98,7 @@ let
 
       codgician.system.impermanence = {
         enable = true;
-        wipeOnShutdown.btrfs = {
+        wipeOnBoot.btrfs = {
           enable = true;
           subvolumes = [
             {
@@ -169,9 +171,9 @@ in
     '';
   };
 
-  # The same on btrfs; no host uses it, so it runs on demand
-  vmTests.wipeOnShutdownBtrfs = nixos-lib.runTest {
-    name = "impermanence-wipe-on-shutdown-btrfs";
+  # The same on btrfs, rolled back in the initrd (jahoda)
+  checks.wipeOnBootBtrfs = nixos-lib.runTest {
+    name = "impermanence-wipe-on-boot-btrfs";
     hostPkgs = pkgs;
     defaults = commonDefaults;
     nodes.machine = btrfsMachineBase;

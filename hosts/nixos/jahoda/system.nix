@@ -21,6 +21,7 @@ in
         enable = true;
         gui.enable = true;
         gnome.gdmFaceLogin = true;
+        securityLevel = "high";
         unlockGnomeKeyring = true;
         cameras = {
           rgb = "usb:13d3:5523";
@@ -105,7 +106,18 @@ in
     system = {
       auto-upgrade.enable = true;
       common.audio.enable = true;
-      impermanence.enable = true;
+      impermanence = {
+        enable = true;
+        wipeOnBoot.btrfs = {
+          enable = true;
+          subvolumes = [
+            {
+              device = "/dev/mapper/crypted";
+              subvolume = "root";
+            }
+          ];
+        };
+      };
       secure-boot.enable = true;
     };
 

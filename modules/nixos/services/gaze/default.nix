@@ -64,6 +64,17 @@ in
       emitterEnabled = lib.mkEnableOption "driving the IR emitter during authentication.";
     };
 
+    securityLevel = lib.mkOption {
+      type = types.enum [
+        "low"
+        "medium"
+        "high"
+        "maximum"
+      ];
+      default = "medium";
+      description = "Gaze security level; switching between low/medium and high/maximum requires re-enrolling faces.";
+    };
+
     unlockGnomeKeyring = lib.mkEnableOption "TPM-backed GNOME Keyring auto-unlock after GDM face login.";
   };
 
@@ -103,6 +114,7 @@ in
 
       settings = {
         liveness.enabled = true;
+        security.level = cfg.securityLevel;
         storage = {
           encrypt_templates = config.security.tpm2.enable;
           unlock_gnome_keyring = cfg.unlockGnomeKeyring;

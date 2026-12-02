@@ -68,8 +68,10 @@ in
       };
     };
 
-    wipeOnShutdown.btrfs = {
-      enable = lib.mkEnableOption "Wipe btrfs root subvolumes on shutdown.";
+    # On LUKS, systemd-shutdown detaches the mapper device before shutdown hooks run,
+    # so btrfs is rolled back in the initrd instead.
+    wipeOnBoot.btrfs = {
+      enable = lib.mkEnableOption "Roll back btrfs root subvolumes in the initrd on boot.";
 
       subvolumes = lib.mkOption {
         type = types.listOf (
@@ -77,11 +79,11 @@ in
             options = {
               device = lib.mkOption {
                 type = types.str;
-                description = "Device path (e.g., /dev/sda1 or /dev/disk/by-label/nixos).";
+                description = "Device path (e.g., /dev/mapper/crypted or /dev/disk/by-label/nixos).";
               };
               subvolume = lib.mkOption {
                 type = types.str;
-                description = "Subvolume name to wipe (e.g., root). Expects {subvolume}@empty snapshot.";
+                description = "Subvolume name to roll back (e.g., root). Expects {subvolume}@empty snapshot.";
               };
             };
           }
@@ -89,13 +91,13 @@ in
         default = [ ];
         example = [
           {
-            device = "/dev/disk/by-label/nixos";
+            device = "/dev/mapper/crypted";
             subvolume = "root";
           }
         ];
         description = ''
-          Btrfs subvolumes to restore on shutdown. If {subvolume}@empty exists, restores from it.
-          Otherwise bootstraps by deleting and recreating the subvolume with @empty snapshot.
+          Btrfs subvolumes to restore from {subvolume}@empty before the root filesystem
+          is mounted. A missing @empty is bootstrapped as an empty read-only snapshot.
         '';
       };
     };
@@ -158,6 +160,15 @@ in
         ]
         ++ lib.optionals config.services.fail2ban.enable [ "/var/lib/fail2ban" ]
         ++ lib.optionals config.services.fwupd.enable [ "/var/lib/fwupd" ]
+        ++ lib.optionals config.networking.networkmanager.enable [ "/var/lib/NetworkManager" ]
+        ++ lib.optionals config.services.hardware.bolt.enable [ "/var/lib/boltd" ]
+        ++ lib.optionals config.services.accounts-daemon.enable [
+          {
+            directory = "/var/lib/AccountsService";
+            mode = "0775";
+          }
+        ]
+        ++ lib.optionals config.services.power-profiles-daemon.enable [ "/var/lib/power-profiles-daemon" ]
         ++ extraDirectories;
         files = [
           "/etc/machine-id"
@@ -232,76 +243,55 @@ in
       systemd.shutdownRamfs.storePaths = [ "${config.boot.zfs.package}/bin/zfs" ];
     })
 
-    (lib.mkIf cfg.wipeOnShutdown.btrfs.enable {
-      systemd.shutdownRamfs.contents."/etc/systemd/system-shutdown/impermanence-wipe-btrfs".source =
-        let
-          wipeScript = pkgs.writeShellScript "impermanence-wipe-btrfs" ''
-            set -euo pipefail
-            btrfs=${pkgs.btrfs-progs}/bin/btrfs
-            mount=${pkgs.util-linux}/bin/mount
-            umount=${pkgs.util-linux}/bin/umount
-            mkdir=${pkgs.coreutils}/bin/mkdir
+    (lib.mkIf cfg.wipeOnBoot.btrfs.enable (
+      let
+        deviceUnits = map (s: "${escapeSystemdPath s.device}.device") cfg.wipeOnBoot.btrfs.subvolumes;
+      in
+      {
+        boot.initrd.supportedFilesystems.btrfs = true;
 
-            # Track mount state for cleanup
-            mnt=""
-            cleanup() {
-              if [ -n "$mnt" ] && mountpoint -q "$mnt" 2>/dev/null; then
-                $umount "$mnt" 2>/dev/null || true
-              fi
-            }
-            trap cleanup EXIT
+        boot.initrd.systemd.services.impermanence-rollback-btrfs = {
+          description = "Roll back btrfs subvolumes to @empty";
+          wantedBy = [ "initrd.target" ];
+          requires = deviceUnits;
+          after = deviceUnits ++ [ "systemd-hibernate-resume.service" ];
+          before = [ "sysroot.mount" ];
+          unitConfig.DefaultDependencies = false;
+          serviceConfig.Type = "oneshot";
+          script = ''
+            set -euo pipefail
+            mnt=/run/impermanence-btrfs
+            mkdir -p "$mnt"
 
             for entry in ${
-              lib.escapeShellArgs (map (s: "${s.device}:${s.subvolume}") cfg.wipeOnShutdown.btrfs.subvolumes)
+              lib.escapeShellArgs (map (s: "${s.device}:${s.subvolume}") cfg.wipeOnBoot.btrfs.subvolumes)
             }; do
               device="''${entry%%:*}"
               subvolume="''${entry##*:}"
+              mount -t btrfs -o subvolid=5 "$device" "$mnt"
 
-              # Use fixed mount point to avoid mktemp dependency
-              mnt="/run/impermanence-btrfs-$$"
-              $mkdir -p "$mnt"
-
-              # Try to mount device with subvolid=5 (filesystem root)
-              if ! $mount -t btrfs -o subvolid=5 "$device" "$mnt" 2>/dev/null; then
-                echo "impermanence: Device '$device' not found or failed to mount, skipping"
-                mnt=""
-                continue
+              if ! btrfs subvolume show "$mnt/$subvolume@empty" >/dev/null 2>&1; then
+                echo "impermanence: Bootstrapping $subvolume@empty on $device"
+                btrfs subvolume create "$mnt/$subvolume@empty"
+                btrfs property set -ts "$mnt/$subvolume@empty" ro true
               fi
 
-              # Check if @empty snapshot exists (proper subvolume check)
-              if $btrfs subvolume show "$mnt/$subvolume@empty" >/dev/null 2>&1; then
-                echo "impermanence: Rolling back $subvolume from @empty"
-                # Delete subvolume recursively (handles nested subvolumes)
-                if ! $btrfs subvolume delete -R "$mnt/$subvolume" 2>/dev/null; then
-                  # Fallback for older btrfs-progs: simple delete
-                  $btrfs subvolume delete "$mnt/$subvolume" || true
-                fi
-                $btrfs subvolume snapshot "$mnt/$subvolume@empty" "$mnt/$subvolume"
-              else
-                echo "impermanence: Bootstrapping $subvolume (no @empty snapshot found)"
-                # Delete existing subvolume if present
-                if $btrfs subvolume show "$mnt/$subvolume" >/dev/null 2>&1; then
-                  if ! $btrfs subvolume delete -R "$mnt/$subvolume" 2>/dev/null; then
-                    $btrfs subvolume delete "$mnt/$subvolume" || true
-                  fi
-                fi
-                $btrfs subvolume create "$mnt/$subvolume"
-                $btrfs subvolume snapshot "$mnt/$subvolume" "$mnt/$subvolume@empty"
+              echo "impermanence: Rolling back $subvolume on $device"
+              # Swap in the fresh subvolume before deleting the old one, so a failure leaves a bootable root.
+              if [ -e "$mnt/$subvolume@old" ]; then
+                btrfs subvolume delete -R "$mnt/$subvolume@old"
               fi
+              if [ -e "$mnt/$subvolume" ]; then
+                mv "$mnt/$subvolume" "$mnt/$subvolume@old"
+              fi
+              btrfs subvolume snapshot "$mnt/$subvolume@empty" "$mnt/$subvolume"
+              btrfs subvolume delete -R "$mnt/$subvolume@old" || true
 
-              $umount "$mnt"
-              mnt=""
+              umount "$mnt"
             done
           '';
-        in
-        wipeScript;
-
-      systemd.shutdownRamfs.storePaths = [
-        "${pkgs.btrfs-progs}/bin/btrfs"
-        "${pkgs.util-linux}/bin/mount"
-        "${pkgs.util-linux}/bin/umount"
-        "${pkgs.coreutils}/bin/mkdir"
-      ];
-    })
+        };
+      }
+    ))
   ];
 }
