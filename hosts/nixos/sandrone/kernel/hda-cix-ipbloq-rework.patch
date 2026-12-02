@@ -15,10 +15,10 @@ Change-Id: I1dd603d5f86e1b1e3bc3b736b7877c9c21673c57
 diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
 --- a/sound/hda/codecs/realtek/alc269.c
 +++ b/sound/hda/codecs/realtek/alc269.c
-@@ -4011,6 +4011,13 @@ enum {
- 	ALC289_FIXUP_ASUS_ZEPHYRUS_DUAL_SPK,
+@@ -4053,6 +4053,13 @@ enum {
  	ALC256_FIXUP_VAIO_RPL_MIC_NO_PRESENCE,
  	ALC245_FIXUP_ACER_MICMUTE_LED,
+ 	ALC245_FIXUP_CS35L41_I2C_2_MUTE_MICMUTE_LED,
 +	ALC256_FIXUP_CIX_SKY1_EVB,
 +	ALC256_FIXUP_CIX_SKY1_EVB_COEF,
 +	ALC256_FIXUP_CIX_SKY1_ORION_O6,
@@ -137,10 +137,10 @@ diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269
  static const struct hda_fixup alc269_fixups[] = {
  	[ALC233_FIXUP_WUJIE_SPEAKERS] = {
  		.type = HDA_FIXUP_PINS,
-@@ -6622,6 +6730,79 @@ static const struct hda_fixup alc269_fixups[] = {
- 		.v.func = alc285_fixup_hp_coef_micmute_led,
+@@ -6683,6 +6790,79 @@ static const struct hda_fixup alc269_fixups[] = {
+ 		.v.func = alc245_fixup_cs35l41_mute_micmute,
  		.chained = true,
- 		.chain_id = ALC2XX_FIXUP_HEADSET_MIC,
+ 		.chain_id = ALC287_FIXUP_CS35L41_I2C_2,
 +	},
 +	/* CIX Sky1 boards: model-name matched (cix,model), shared codec SSID. */
 +	[ALC256_FIXUP_CIX_SKY1_EVB] = {

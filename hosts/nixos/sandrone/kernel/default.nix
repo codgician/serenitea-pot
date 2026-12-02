@@ -1,6 +1,7 @@
 {
   inputs,
   lib,
+  pkgs,
 }:
 let
   inherit (lib.kernel) yes no;
@@ -16,12 +17,20 @@ let
   # place so later patches still apply on top of them. Drop each entry once
   # cix-linux-main rebases it.
   refreshedPatches = {
-    # 6.18.64 appended ALC245_FIXUP_ACER_MICMUTE_LED to the alc269 fixup
-    # enum and table, which the CIX Sky1 fixups anchor on.
+    # 6.18.66 appended ALC245_FIXUP_CS35L41_I2C_2_MUTE_MICMUTE_LED to the
+    # alc269 fixup enum and table, which the CIX Sky1 fixups anchor on.
     "00135-DPTSW-26459-sound-hda-rework-cix-ipbloq-based-on-mai.patch" = ./hda-cix-ipbloq-rework.patch;
     # 6.18.64 backported the removal of `struct cdns_plat_pcie`, which
     # preceded the `cdns_plat_pcie_of_data` definition this patch moves.
     "00304-PCI-cadence-Add-support-for-High-Perf-Architecture-H.patch" = ./pci-cadence-hpa.patch;
+    # 6.18.66 grew `struct perf_event_attr` past config3, where this patch
+    # appended its hw_bp union; the patch is too large to vendor whole.
+    "0066-add-cix_dst-driver.patch" =
+      pkgs.runCommand "0066-add-cix_dst-driver.patch" { nativeBuildInputs = [ pkgs.patchutils ]; }
+        ''
+          filterdiff -x '*/include/uapi/linux/perf_event.h' ${patchDir}/0066-add-cix_dst-driver.patch > $out
+          cat ${./cix-dst-perf-event.patch} >> $out
+        '';
   };
 
   cixPatches = map (name: {

@@ -38,7 +38,7 @@
       "cma=512M"
     ];
     kernelPackages = pkgs.linuxPackages_6_18;
-    kernelPatches = import ./kernel { inherit inputs lib; };
+    kernelPatches = import ./kernel { inherit inputs lib pkgs; };
     extraModulePackages = with config.boot.kernelPackages; [
       cix-vpu-driver
       cix-npu-driver
