@@ -26,7 +26,8 @@
       "xhigh"
     ],
     "supportedEndpoints": [
-      "/v1/chat/completions"
+      "/v1/chat/completions",
+      "/v1/interactions"
     ],
     "supports": [
       "toolCalls",
