@@ -53,7 +53,10 @@ in
       ++ lib.optionals cfg.touchScreen [
         { package = pkgs.gnomeExtensions.touchup; }
         { package = pkgs.nur.repos.codgician.spin-my-screen; }
-      ];
+      ]
+      ++ lib.optional (osConfig.codgician.services.gaze.enable or false) {
+        package = osConfig.codgician.services.gaze.gnome.extensionPackage;
+      };
     };
 
     # dconf settings for GNOME-specific behavior only
@@ -122,6 +125,10 @@ in
       # Favorite apps in dock (equivalent to plasma taskbar pinned apps)
       "org/gnome/shell" = {
         favorite-apps = cfg.favoriteApps;
+      };
+
+      "org/gnome/shell/extensions/gaze" = lib.mkIf (osConfig.codgician.services.gaze.enable or false) {
+        enable-face-authentication = true;
       };
 
       # Dash-to-dock settings (macOS-like behavior)

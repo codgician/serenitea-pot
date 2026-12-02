@@ -35,7 +35,7 @@ in
   "config.yml" = {
     defaultThinkingLevel = "high";
     modelRoles = {
-      default = "dendro/claude-opus-5.5:medium";
+      default = "dendro/thor/gemini-4-neon:xhigh";
       smol = "dendro/claude-haiku-5.5:medium";
       task = "dendro/claude-opus-5.5:medium";
       slow = "dendro/claude-opus-5.5:xhigh";

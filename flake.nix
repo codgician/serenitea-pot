@@ -145,6 +145,11 @@
       url = "github:cixtech/cix-linux-main";
       flake = false;
     };
+
+    gaze = {
+      url = "github:GunduLabs/gaze";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

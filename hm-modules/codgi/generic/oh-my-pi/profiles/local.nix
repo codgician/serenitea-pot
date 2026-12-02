@@ -2,7 +2,7 @@
   "config.yml" = {
     defaultThinkingLevel = "high";
     modelRoles = {
-      default = "thor/claude-opus-5.5:medium";
+      default = "thor/gemini-4-neon:xhigh";
       smol = "thor/claude-haiku-5.5:medium";
       task = "thor/gpt-6.2-sol:medium";
       slow = "thor/gpt-6.2-sol:xhigh";

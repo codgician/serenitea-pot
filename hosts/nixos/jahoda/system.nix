@@ -17,6 +17,17 @@ in
       };
 
       gnome.enable = true;
+      gaze = {
+        enable = true;
+        gui.enable = true;
+        gnome.gdmFaceLogin = true;
+        unlockGnomeKeyring = true;
+        cameras = {
+          rgb = "usb:13d3:5523";
+          ir = "usb:13d3:5523";
+          emitterEnabled = true;
+        };
+      };
       nixos-vscode-server.enable = true;
 
       sing-box = {
