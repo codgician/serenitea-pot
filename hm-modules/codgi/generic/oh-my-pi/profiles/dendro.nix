@@ -35,12 +35,12 @@ in
   "config.yml" = {
     defaultThinkingLevel = "high";
     modelRoles = {
-      default = "dendro/thor/gemini-4-neon:xhigh";
+      default = "dendro/gemini-4-neon:xhigh";
       smol = "dendro/claude-haiku-5.5:medium";
       task = "dendro/claude-opus-5.5:medium";
       slow = "dendro/claude-opus-5.5:xhigh";
       plan = "dendro/claude-opus-5.5:xhigh";
-      advisor = "dendro/gpt-6.2-sol:high";
+      advisor = "dendro/gpt-6.2-astra:high";
       vision = "dendro/gpt-6.1-terra:medium";
       designer = "dendro/claude-opus-5.5:high";
       commit = "dendro/gpt-6-luna:low";
