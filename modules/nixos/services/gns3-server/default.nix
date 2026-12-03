@@ -41,13 +41,15 @@ in
       codgician.services.nginx.reverseProxies.gns3-server.proxyPass =
         "http://${cfg.host}:${toString cfg.port}";
 
+      sops.secrets.gns3-server-password.restartUnits = [ "gns3-server.service" ];
+
       services.gns3-server = {
         enable = true;
         inherit (cfg) package;
         auth = {
           enable = true;
           user = "gns3";
-          passwordFile = config.codgician.secrets.files.gns3-server-password.path;
+          passwordFile = config.sops.secrets.gns3-server-password.path;
         };
         ubridge.enable = true;
         settings = {

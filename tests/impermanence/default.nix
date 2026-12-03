@@ -17,6 +17,7 @@ let
     _module.args = {
       inherit inputs outputs system;
     };
+    codgician.secrets.enable = false;
   };
 
   machineBase =

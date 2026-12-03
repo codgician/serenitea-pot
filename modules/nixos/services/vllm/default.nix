@@ -181,7 +181,7 @@ let
           lib.optional (c.kernelConfigDir != null) containerKernelConfigEntrypoint
           ++ [ c.model ]
           ++ mkServeArgs c;
-        environmentFiles = [ config.codgician.secrets.templates."vllm-env".path ];
+        environmentFiles = [ config.sops.templates."vllm-env".path ];
       };
   };
 
@@ -217,6 +217,12 @@ in
   };
 
   config = lib.mkIf hasInstances {
+    sops.secrets."vllm-api-key" = { };
+    sops.templates."vllm-env" = {
+      content = "VLLM_API_KEY=${config.sops.placeholder."vllm-api-key"}\n";
+      restartUnits = map (name: "podman-${serviceName}-${name}.service") instances;
+    };
+
     assertions =
       let
         endpointPairs = map (n: {

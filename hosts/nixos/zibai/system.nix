@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, ... }:
 {
   codgician = {
     services = {
@@ -38,25 +38,36 @@
       secure-boot.enable = true;
     };
 
-    users = with lib.codgician; {
+    users = {
       codgi = {
         enable = true;
-        hashedPasswordAgeFile = getAgeSecretPathFromName "codgi-hashed-password";
+        hashedPasswordSecret = "codgi-hashed-password";
       };
 
       smb = {
         enable = true;
-        hashedPasswordAgeFile = getAgeSecretPathFromName "smb-qiaoying-hashed-password";
-        passwordAgeFile = getAgeSecretPathFromName "smb-qiaoying-password";
+        hashedPasswordSecret = "smb-qiaoying-hashed-password";
+        passwordSecret = "smb-qiaoying-password";
       };
     };
+  };
+
+  sops = {
+    secrets = {
+      "wireless-codgi-pass" = { };
+      "wireless-grassland-pass" = { };
+    };
+    templates."wireless-env".content = ''
+      CODGI_PASS=${config.sops.placeholder."wireless-codgi-pass"}
+      GRASSLAND_PASS=${config.sops.placeholder."wireless-grassland-pass"}
+    '';
   };
 
   # Wireless configuration (wpa_supplicant)
   networking.wireless = {
     enable = true;
     scanOnLowSignal = true;
-    secretsFile = config.codgician.secrets.templates."wireless-env".path;
+    secretsFile = config.sops.templates."wireless-env".path;
     networks."grassland" = {
       pskRaw = "ext:GRASSLAND_PASS";
     };

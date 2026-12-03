@@ -81,6 +81,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    codgician.secrets.files = [ "litellm-user-api-key" ];
+
     home.packages = [ cfg.package ];
 
     home.file = {

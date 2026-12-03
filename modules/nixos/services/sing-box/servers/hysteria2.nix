@@ -88,16 +88,23 @@ in
           key_path = certDir + "/key.pem";
           ech = {
             enabled = true;
-            key_path = config.codgician.secrets.files."sing-ech-keys".path;
+            key_path = config.sops.secrets."sing-ech-keys".path;
           };
         };
 
         users = builtins.map (name: {
           inherit name;
-          password._secret = config.codgician.secrets.files."sing-${name}-password".path;
+          password._secret = config.sops.secrets."sing-${name}-password".path;
         }) serverCfg.users;
       }
     ];
+
+    sops.secrets."sing-ech-keys" = {
+      owner = "sing-box";
+      group = "sing-box";
+      mode = "0600";
+      restartUnits = lib.optional cfg.autoStart "sing-box.service";
+    };
 
     networking.firewall = lib.mkIf serverCfg.openFirewall {
       allowedTCPPorts = [ serverCfg.port ];

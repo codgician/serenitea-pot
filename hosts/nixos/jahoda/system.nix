@@ -7,9 +7,9 @@ let
     }).outPath;
 in
 {
-  codgician = {
-    secrets.files.nats-controller-seed.owner = "codgi";
+  sops.secrets."nats-controller-seed".owner = "codgi";
 
+  codgician = {
     services = {
       dsh-web = {
         enable = true;
@@ -123,10 +123,10 @@ in
 
     virtualization.podman.enable = true;
 
-    users.codgi = with lib.codgician; {
+    users.codgi = {
       enable = true;
-      hashedPasswordAgeFile = getAgeSecretPathFromName "codgi-hashed-password";
-      passwordAgeFile = getAgeSecretPathFromName "codgi-password";
+      hashedPasswordSecret = "codgi-hashed-password";
+      passwordSecret = "codgi-password";
     };
   };
 
@@ -151,10 +151,7 @@ in
           enable = true;
           gpuAcceleration = "nvidia";
         };
-        codex = {
-          enable = true;
-          package = pkgs.codex-wrapped;
-        };
+        codex.enable = true;
         claude-code.enable = true;
         dev = {
           dotnet.enable = true;

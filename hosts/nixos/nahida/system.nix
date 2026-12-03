@@ -1,8 +1,4 @@
-{
-  lib,
-  pkgs,
-  ...
-}:
+{ pkgs, ... }:
 {
   codgician = {
     services = {
@@ -92,19 +88,16 @@
       impermanence.enable = true;
     };
 
-    users.codgi = with lib.codgician; {
+    users.codgi = {
       enable = true;
-      hashedPasswordAgeFile = getAgeSecretPathFromName "codgi-hashed-password";
+      hashedPasswordSecret = "codgi-hashed-password";
     };
   };
 
   home-manager.users.codgi = {
     codgician.codgi = {
       claude-code.enable = true;
-      codex = {
-        enable = true;
-        package = pkgs.codex-wrapped;
-      };
+      codex.enable = true;
       dev = {
         dotnet.enable = true;
         nix.enable = true;

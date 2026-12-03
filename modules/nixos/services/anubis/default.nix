@@ -137,9 +137,20 @@ in
       systemd.services = lib.mapAttrs' (
         name: _:
         lib.nameValuePair "anubis-${sanitizeName name}" {
-          serviceConfig.EnvironmentFile = [ config.codgician.secrets.templates."anubis-env".path ];
+          serviceConfig.EnvironmentFile = [ config.sops.templates."anubis-env".path ];
         }
       ) anubisSites;
+
+      sops = {
+        secrets."anubis-ed25519-private-key-hex" = { };
+        templates."anubis-env" = {
+          owner = "anubis";
+          content = ''
+            ED25519_PRIVATE_KEY_HEX=${config.sops.placeholder."anubis-ed25519-private-key-hex"}
+          '';
+          restartUnits = map (name: "anubis-${sanitizeName name}.service") (builtins.attrNames anubisSites);
+        };
+      };
 
       assertions = lib.mapAttrsToList (name: site: {
         assertion = targetOf site != null;

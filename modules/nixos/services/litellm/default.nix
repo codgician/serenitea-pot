@@ -227,6 +227,36 @@ in
           inherit user group;
         }
       ];
+
+      sops = {
+        secrets = lib.genAttrs [
+          "litellm-master-key"
+          "litellm-oidc-client-secret"
+          "litellm-proxy-admin-id"
+          "litellm-ui-password"
+          "azure-akasha-api-key"
+          "gemini-api-key"
+          "deepseek-api-key"
+          "nvidia-nim-api-key"
+          "vllm-api-key"
+          "anthropic-api-key"
+          "claude-code-oauth-token"
+        ] (_: { });
+        templates."litellm-env".content = ''
+          LITELLM_MASTER_KEY=${config.sops.placeholder."litellm-master-key"}
+          GENERIC_CLIENT_SECRET=${config.sops.placeholder."litellm-oidc-client-secret"}
+          PROXY_ADMIN_ID=${config.sops.placeholder."litellm-proxy-admin-id"}
+          UI_USERNAME=${config.sops.placeholder."litellm-proxy-admin-id"}
+          UI_PASSWORD=${config.sops.placeholder."litellm-ui-password"}
+          AZURE_AKASHA_API_KEY=${config.sops.placeholder."azure-akasha-api-key"}
+          GEMINI_API_KEY=${config.sops.placeholder."gemini-api-key"}
+          DEEPSEEK_API_KEY=${config.sops.placeholder."deepseek-api-key"}
+          NVIDIA_NIM_API_KEY=${config.sops.placeholder."nvidia-nim-api-key"}
+          HOSTED_VLLM_API_KEY=${config.sops.placeholder."vllm-api-key"}
+          ANTHROPIC_API_KEY=${config.sops.placeholder."anthropic-api-key"}
+          CLAUDE_CODE_OAUTH_TOKEN=${config.sops.placeholder."claude-code-oauth-token"}
+        '';
+      };
     })
 
     # Nixpkgs backend
@@ -239,7 +269,7 @@ in
           stateDir
           package
           ;
-        environmentFile = config.codgician.secrets.templates."litellm-env".path;
+        environmentFile = config.sops.templates."litellm-env".path;
         inherit environment settings;
       };
 
@@ -251,6 +281,8 @@ in
         # Ensure access to Redis socket
         SupplementaryGroups = [ config.services.redis.servers.${serviceName}.group ];
       };
+
+      sops.templates."litellm-env".restartUnits = [ "litellm.service" ];
     })
 
     # Container backend
@@ -265,6 +297,7 @@ in
         owner = user;
         inherit group;
         mode = "0400";
+        restartUnits = [ "podman-${serviceName}.service" ];
       };
 
       systemd.tmpfiles.rules = [
@@ -316,7 +349,7 @@ in
           "/config.yaml"
         ];
         inherit environment;
-        environmentFiles = [ config.codgician.secrets.templates."litellm-env".path ];
+        environmentFiles = [ config.sops.templates."litellm-env".path ];
       };
     })
 

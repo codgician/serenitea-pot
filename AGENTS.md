@@ -17,7 +17,7 @@ nix develop .#terraform  # Terraform management
 - `hosts/{nixos,darwin}/<name>/`: one folder per host. `default.nix` is its manifest `{ system; cudaSupport ? false; stable ? true; modules = [ … ]; }` (`cudaSupport` on NixOS only); the order of `modules` decides how lists merge, so keep it. `stable = false` moves the host to nixpkgs-unstable, darwin-unstable and home-manager-unstable; these inputs stay even when no host uses them
 - `modules/{generic,nixos,darwin}/`: modules under `codgician.*`, loaded on every host of their class
 - `hm-modules/codgi/{generic,nixos,darwin}/<name>/`: Home Manager modules under `codgician.codgi.<name>`
-- `overlays/`, `lib/` (`lib.codgician.zone` is the DNS zone), `secrets/secrets.nix`, `packages/terraform-config/` (Terranix), `tests/`: `checks.<system>.*`, which CI builds, and `legacyPackages.<system>.vmTests.*`, NixOS VM tests run on demand. CI time is scarce: a check evaluates what host evaluation does not already cover, and a VM test goes to `checks` only when nothing but a running machine can catch the failure and a host depends on it
+- `overlays/`, `lib/` (`lib.codgician.zone` is the DNS zone), `secrets/meta.nix`, `packages/terraform-config/` (Terranix), `tests/`: `checks.<system>.*`, which CI builds, and `legacyPackages.<system>.vmTests.*`, NixOS VM tests run on demand. CI time is scarce: a check evaluates what host evaluation does not already cover, and a VM test goes to `checks` only when nothing but a running machine can catch the failure and a host depends on it
 
 **Before you edit anything under `modules/`, `hm-modules/` or `overlays/`, or publish or move a service, read `modules/AGENTS.md`.**
 
@@ -40,10 +40,10 @@ What a host runs: the `enable` lines in its files. No host evaluates another; th
 ### NEVER
 
 - Commit without user request
-- Reference secrets by path (`"/run/secrets/..."`); use `config.codgician.secrets.files.<name>.path` or `templates."<name>".path`
+- Reference secrets by path (`"/run/secrets/..."`); use `config.sops.secrets.<name>.path` or `config.sops.templates.<name>.path` (`osConfig.sops.*` in Home Manager)
 - Write raw `.tf` files, or `${...}` interpolation in Terranix (use `config.resource.X.Y "attr"`)
 - Build a host other than through its folder and manifest under `hosts/`
-- Add a table of facts no module owns, a named group of hosts (in `secrets/secrets.nix` or anywhere else), an option whose default depends on the host name, or a file shared between hosts
+- Add a table of facts no module owns, a named group of hosts (in `secrets/` or anywhere else), an option whose default depends on the host name, or a file shared between hosts
 - Type the zone in new Nix code; use `lib.codgician.zone`
 - Use `config.services.*` where `config.codgician.*` exists
 - Create or edit any `*.md` file, unless the user asks for it or the Documentation section allows it

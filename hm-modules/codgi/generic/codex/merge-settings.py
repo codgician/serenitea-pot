@@ -27,6 +27,10 @@ def merge(dynamic, static):
 
 
 merge(dynamic, static)
+# Remove legacy env_key when switching to command-backed auth (mutually exclusive in Codex).
+litellm = dynamic.get("model_providers", {}).get("litellm")
+if isinstance(litellm, MutableMapping) and "auth" in litellm:
+    litellm.pop("env_key", None)
 with tempfile.NamedTemporaryFile(
     mode="w", encoding="utf-8", dir=config_path.parent, prefix=".config.toml.", delete=False
 ) as temporary_file:

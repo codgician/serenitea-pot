@@ -101,6 +101,11 @@ in
   };
 
   config = lib.mkIf (cfg.devices != { }) {
+    sops.secrets = {
+      nut-password = { };
+      upsmon-password = { };
+    };
+
     power.ups = {
       enable = true;
       mode = "standalone";
@@ -110,9 +115,9 @@ in
           actions = [ "SET" ];
           instcmds = [ "ALL" ];
           upsmon = "primary";
-          passwordFile = config.codgician.secrets.files.nut-password.path;
+          passwordFile = config.sops.secrets.nut-password.path;
         };
-        "upsmon".passwordFile = config.codgician.secrets.files.upsmon-password.path;
+        "upsmon".passwordFile = config.sops.secrets.upsmon-password.path;
       };
 
       # Devices
@@ -126,7 +131,7 @@ in
           user = "admin";
           powerValue = 1;
           type = "master";
-          passwordFile = config.codgician.secrets.files.nut-password.path;
+          passwordFile = config.sops.secrets.nut-password.path;
           system = name;
         }) cfg.devices;
 

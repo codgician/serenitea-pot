@@ -50,11 +50,4 @@ in
 
   # Trust me
   nix.settings.trusted-users = [ name ];
-
-  # User-scope secrets
-  codgician.secrets.files = {
-    context7-api-key.owner = "codgi";
-    github-auth-header.owner = "codgi";
-    litellm-user-api-key.owner = "codgi";
-  };
 }

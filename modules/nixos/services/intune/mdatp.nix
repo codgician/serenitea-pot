@@ -12,7 +12,7 @@ let
   stateDir = "/var/opt/microsoft/mdatp";
   configDir = "/etc/opt/microsoft/mdatp";
   logDir = "/var/log/microsoft/mdatp";
-  onboardingSecret = config.codgician.secrets.files."mdatp-onboard".path;
+  onboardingSecret = config.sops.secrets."mdatp-onboard".path;
 
   fhs = "${mdatp}/libexec/mdatp/fhs";
 
@@ -118,7 +118,7 @@ in
     {
       environment.systemPackages = [ mdatp ];
 
-      codgician.secrets.files."mdatp-onboard" = { };
+      sops.secrets."mdatp-onboard" = { };
 
       systemd = {
         # Intune's MDE custom compliance script (run by intune-agent) looks up

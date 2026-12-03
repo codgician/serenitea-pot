@@ -12,6 +12,7 @@ let
     modules = [
       {
         networking.hostId = "deadbeef";
+        codgician.secrets.enable = false;
         users.allowNoPasswordLogin = true;
         boot.loader.systemd-boot.enable = true;
         fileSystems = {

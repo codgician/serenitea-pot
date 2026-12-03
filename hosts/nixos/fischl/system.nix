@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   codgician = {
     services = {
@@ -27,9 +27,9 @@
       secure-boot.enable = true;
     };
 
-    users.codgi = with lib.codgician; {
+    users.codgi = {
       enable = true;
-      hashedPasswordAgeFile = getAgeSecretPathFromName "codgi-hashed-password";
+      hashedPasswordSecret = "codgi-hashed-password";
     };
   };
 

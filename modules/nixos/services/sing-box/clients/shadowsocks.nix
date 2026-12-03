@@ -45,14 +45,29 @@ in
         server = clientCfg.server;
         server_port = clientCfg.port;
         method = "2022-blake3-aes-256-gcm";
-        password._secret =
-          config.codgician.secrets.templates."sing-${clientCfg.user}-ss-client-password".path;
+        password._secret = config.sops.templates."sing-${clientCfg.user}-ss-client-password".path;
         multiplex = {
           enabled = true;
           protocol = "h2mux";
         };
       }
     ];
+
+    sops = lib.mkIf (clientCfg.user != null) {
+      secrets = {
+        "sing-ss-password" = { };
+        "sing-${clientCfg.user}-ss-password" = { };
+      };
+      templates."sing-${clientCfg.user}-ss-client-password" = {
+        owner = "sing-box";
+        group = "sing-box";
+        mode = "0600";
+        restartUnits = lib.optional cfg.autoStart "sing-box.service";
+        content = "${config.sops.placeholder."sing-ss-password"}:${
+          config.sops.placeholder."sing-${clientCfg.user}-ss-password"
+        }";
+      };
+    };
 
     assertions = [
       {

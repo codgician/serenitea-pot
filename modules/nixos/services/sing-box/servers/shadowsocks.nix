@@ -51,22 +51,23 @@ in
         listen = serverCfg.ip;
         listen_port = serverCfg.port;
         method = "2022-blake3-aes-256-gcm";
-        password._secret = config.codgician.secrets.files.sing-ss-password.path;
+        password._secret = config.sops.secrets.sing-ss-password.path;
         users = builtins.map (name: {
           inherit name;
-          password._secret = config.codgician.secrets.files."sing-${name}-ss-password".path;
+          password._secret = config.sops.secrets."sing-${name}-ss-password".path;
         }) serverCfg.users;
         multiplex.enabled = true;
       }
     ];
 
-    codgician.secrets.files =
+    sops.secrets =
       lib.genAttrs
         ([ "sing-ss-password" ] ++ builtins.map (name: "sing-${name}-ss-password") serverCfg.users)
         (_: {
           owner = "sing-box";
           group = "sing-box";
           mode = "0600";
+          restartUnits = lib.optional cfg.autoStart "sing-box.service";
         });
 
     networking.firewall = lib.mkIf serverCfg.openFirewall {

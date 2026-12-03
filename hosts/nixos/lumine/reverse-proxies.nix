@@ -8,8 +8,6 @@ let
 in
 {
   codgician = {
-    secrets.files.saw-basic-auth.owner = "nginx";
-
     services.anubis = {
       enable = true;
       cookieDomain = zone;
@@ -66,10 +64,10 @@ in
 
         saw = {
           proxyPass = "https://192.168.0.28";
-          locations."/".extraConfig = ''
+          locations."/".extraConfig = lib.mkAfter ''
             client_max_body_size 128M;
             proxy_buffering off;
-            include ${config.codgician.secrets.files.saw-basic-auth.path};
+            include ${config.sops.secrets."saw-basic-auth".path};
           '';
         };
 
@@ -77,5 +75,10 @@ in
         simulanka.proxyPass = "https://192.168.0.21";
       };
     };
+  };
+
+  sops.secrets."saw-basic-auth" = {
+    owner = "nginx";
+    reloadUnits = [ "nginx.service" ];
   };
 }

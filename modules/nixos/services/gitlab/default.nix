@@ -69,16 +69,15 @@ in
         port = 443;
 
         # Secrets
-        initialRootPasswordFile = config.codgician.secrets.files.gitlab-init-root-password.path;
+        initialRootPasswordFile = config.sops.secrets.gitlab-init-root-password.path;
         secrets = {
-          dbFile = config.codgician.secrets.files.gitlab-db.path;
-          jwsFile = config.codgician.secrets.files.gitlab-jws.path;
-          otpFile = config.codgician.secrets.files.gitlab-otp.path;
-          secretFile = config.codgician.secrets.files.gitlab-secret.path;
-          activeRecordSaltFile = config.codgician.secrets.files.gitlab-active-record-salt.path;
-          activeRecordPrimaryKeyFile = config.codgician.secrets.files.gitlab-active-record-primary-key.path;
-          activeRecordDeterministicKeyFile =
-            config.codgician.secrets.files.gitlab-active-record-deterministic-key.path;
+          dbFile = config.sops.secrets.gitlab-db.path;
+          jwsFile = config.sops.secrets.gitlab-jws.path;
+          otpFile = config.sops.secrets.gitlab-otp.path;
+          secretFile = config.sops.secrets.gitlab-secret.path;
+          activeRecordSaltFile = config.sops.secrets.gitlab-active-record-salt.path;
+          activeRecordPrimaryKeyFile = config.sops.secrets.gitlab-active-record-primary-key.path;
+          activeRecordDeterministicKeyFile = config.sops.secrets.gitlab-active-record-deterministic-key.path;
         };
 
         # Mail settings
@@ -140,7 +139,7 @@ in
                   pkce = true;
                   client_options = {
                     identifier = "gitlab";
-                    secret._secret = config.codgician.secrets.files.gitlab-oidc-secret-authelia-main.path;
+                    secret._secret = config.sops.secrets.gitlab-oidc-secret-authelia-main.path;
                     redirect_uri = "https://${cfg.host}/users/auth/openid_connect/callback";
                   };
                 };
@@ -157,7 +156,7 @@ in
       codgician.services.postgresql.enable = true;
 
       # sops secrets
-      codgician.secrets.files =
+      sops.secrets =
         lib.genAttrs
           [
             "gitlab-init-root-password"

@@ -7,7 +7,7 @@
 let
   cfg = config.codgician.services.wireguard;
   inherit (config.networking) hostName;
-  secret = name: config.codgician.secrets.files.${name}.path;
+  secret = name: config.sops.secrets.${name}.path;
   # The key a pair shares is named after both, in alphabetical order.
   pair = a: b: if a < b then "${a}-${b}" else "${b}-${a}";
 
@@ -85,14 +85,6 @@ let
   ports = lib.unique (
     builtins.filter (port: port != null) (map (intCfg: members.${intCfg.host}.port) interfaces)
   );
-
-  # Secrets an interface reads that this host is not a recipient of.
-  missingSecrets =
-    intCfg:
-    builtins.filter (name: !(config.codgician.secrets.files ? ${name})) (
-      [ "wg-private-key-${intCfg.host}" ]
-      ++ map (peer: "wg-preshared-key-${pair intCfg.host peer}") intCfg.peers
-    );
 in
 {
   options.codgician.services.wireguard = {
@@ -136,7 +128,6 @@ in
 
     networking = {
       wireguard = {
-        # An interface lacking its secrets is left out; the assertion below reports it.
         interfaces = builtins.mapAttrs (
           _: intCfg:
           let
@@ -171,7 +162,7 @@ in
               }
             ) intCfg.peers;
           }
-        ) (lib.filterAttrs (_: intCfg: missingSecrets intCfg == [ ]) cfg.interfaces);
+        ) cfg.interfaces;
         useNetworkd = false; # See: https://github.com/systemd/systemd/issues/9911
       };
 
@@ -187,29 +178,31 @@ in
       "net.ipv6.conf.all.proxy_ndp" = "1";
     };
 
+    # Every secret an interface reads; the generic secrets module asserts
+    # this host is a recipient of each.
+    sops.secrets = lib.mkMerge (
+      lib.mapAttrsToList (
+        name: intCfg:
+        lib.genAttrs
+          (
+            [ "wg-private-key-${intCfg.host}" ]
+            ++ map (peer: "wg-preshared-key-${pair intCfg.host peer}") intCfg.peers
+          )
+          (_: {
+            restartUnits = [ "wireguard-${name}.service" ];
+          })
+      ) cfg.interfaces
+    );
+
     assertions = [
       {
         assertion = cfg.interfaces != { };
         message = "WireGuard: ${hostName} enables WireGuard without interfaces; set codgician.services.wireguard.interfaces.<name>.host to one of the members (${lib.concatStringsSep ", " memberNames}).";
       }
     ]
-    ++ lib.concatLists (
-      lib.mapAttrsToList (
-        name: intCfg:
-        let
-          missing = missingSecrets intCfg;
-        in
-        [
-          {
-            assertion = !(lib.elem intCfg.host intCfg.peers);
-            message = "WireGuard: ${name} acts as ${intCfg.host}, which must not be in its own peers list.";
-          }
-          {
-            assertion = missing == [ ];
-            message = "WireGuard: ${name} acts as ${intCfg.host}, but ${hostName} is not a recipient of ${lib.concatStringsSep ", " missing} in secrets/secrets.nix.";
-          }
-        ]
-      ) cfg.interfaces
-    );
+    ++ lib.mapAttrsToList (name: intCfg: {
+      assertion = !(lib.elem intCfg.host intCfg.peers);
+      message = "WireGuard: ${name} acts as ${intCfg.host}, which must not be in its own peers list.";
+    }) cfg.interfaces;
   };
 }

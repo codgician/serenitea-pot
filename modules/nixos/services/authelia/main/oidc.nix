@@ -29,7 +29,7 @@ in
     {
       client_id = "jellyfin";
       client_name = "Jellyfin";
-      # jellyfin-oidc-secret-authelia-main.age, hashed with pbkdf2
+      # jellyfin-oidc-secret-authelia-main.sops, hashed with pbkdf2
       client_secret = "$pbkdf2-sha512$310000$ftnChoRdVEHofX4YuOyTlw$JkG0pwOqqEjir.xeRSiH22diHGE.NVn7Q4vVB38jO0WtDAc4P5OSTrBVDMuLFh3Bx289px3xtXAREIZC2IKfrQ";
       redirect_uris = [ "${url "jellyfin"}/sso/OID/redirect/authelia-main" ];
       scopes = [
@@ -42,14 +42,14 @@ in
     {
       client_id = "proxmox-ve";
       client_name = "Proxmox VE";
-      # proxmox-ve-oidc-secret-authelia-main.age, hashed with pbkdf2
+      # proxmox-ve-oidc-secret-authelia-main.sops, hashed with pbkdf2
       client_secret = "$pbkdf2-sha512$310000$ukEvIApLnfEEmOko21MxRQ$cyEAkkrydzgW3ZZdQzbfwUtA9AMH.o3Y4VMiScKWtJ3JaSI3cXhaUueGyUrPIUNS1mrRuwCiAunnr0BxI.SIrw";
       redirect_uris = [ (url "simulanka") ];
     }
     {
       client_id = "akasha";
       client_name = "Akasha";
-      # In open-webui-env.age, hashed with pbkdf2
+      # open-webui-oauth-client-secret.sops, hashed with pbkdf2
       client_secret = "$pbkdf2-sha512$310000$ZKILB7Dr6u5JEH4qmpXa7g$blbLjgLx0tZXNlHguk3TPe3n1BGgPp6Q5agy/c71YAs7DHUu4ALaJSTTop7mbLU1/hCQpPjRr55LBaJYlcsalw";
       require_pkce = false;
       pkce_challenge_method = "";

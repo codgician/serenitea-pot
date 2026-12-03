@@ -97,10 +97,7 @@ in
             mkCommand =
               user:
               let
-                passwordFile =
-                  config.codgician.secrets.files."${lib.codgician.getAgeSecretNameFromPath
-                    userCfg.${user}.passwordAgeFile
-                  }".path;
+                passwordFile = config.sops.secrets.${userCfg.${user}.passwordSecret}.path;
               in
               ''
                 echo "Refreshing samba password for: ${user}"
@@ -125,6 +122,13 @@ in
       }
     );
 
+    # Plaintext passwords fed to smbpasswd (read as root)
+    sops.secrets = lib.listToAttrs (
+      map (user: lib.nameValuePair userCfg.${user}.passwordSecret { }) (
+        builtins.filter (user: userCfg ? ${user} && userCfg.${user}.passwordSecret != null) cfg.users
+      )
+    );
+
     # Persist data
     codgician.system.impermanence.extraItems = [
       {
@@ -137,7 +141,7 @@ in
     assertions =
       let
         mkUserAssertion = user: {
-          assertion = userCfg ? ${user} && userCfg.${user}.passwordAgeFile != null;
+          assertion = userCfg ? ${user} && userCfg.${user}.passwordSecret != null;
           message = ''
             User "${user}" must have plain password file configured when samba is enabled.
           '';

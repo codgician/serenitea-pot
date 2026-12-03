@@ -1,12 +1,31 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   wallpaper =
     (pkgs.fetchurl {
       url = "https://media.githubusercontent.com/media/codgician/assets/refs/heads/main/images/wallpapers/genshin-luna-viii.jpg";
       sha256 = "sha256-VjoCRP8AENaUlItKCn2751GY+WtF0ncwcBWYuJHmCWE=";
     }).outPath;
+
+  # ChatGPT desktop reads the LiteLLM user key as its OpenAI key.
+  chatgpt = pkgs.llm-agents.chatgpt.overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.makeWrapper ];
+    postFixup = (old.postFixup or "") + ''
+      wrapProgram "$out/bin/${old.meta.mainProgram}" \
+        --run ${lib.escapeShellArg ''export OPENAI_API_KEY="$(< ${config.sops.secrets."litellm-user-api-key".path})"''}
+    '';
+  });
 in
 {
+  sops.secrets = {
+    "litellm-user-api-key".owner = "codgi";
+    "nats-controller-seed".owner = "codgi";
+  };
+
   codgician = {
     services = {
       nixos-vscode-server.enable = true;
@@ -49,9 +68,9 @@ in
       waydroid.enable = true;
     };
 
-    users.codgi = with lib.codgician; {
+    users.codgi = {
       enable = true;
-      hashedPasswordAgeFile = getAgeSecretPathFromName "codgi-hashed-password";
+      hashedPasswordSecret = "codgi-hashed-password";
     };
   };
 
@@ -63,10 +82,6 @@ in
         gpuAcceleration = "intel";
       };
       claude-code.enable = true;
-      # codex = {
-      #   enable = true;
-      #   package = pkgs.codex-wrapped;
-      # };
       dev = {
         haskell.enable = true;
         nix.enable = true;
@@ -137,7 +152,7 @@ in
       voxtype-onnx
       moonlight-qt
       gimp
-      chatgpt-wrapped
+      chatgpt
       azure-cli
     ];
   };
