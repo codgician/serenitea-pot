@@ -10,6 +10,7 @@ let
   canonicalName = name: aliasMap.${name} or name;
 
   mkLiteLLMModel = m: {
+    _tier = m.provider;
     model_name = canonicalName m.model;
     model_info = m.litellmModelInfo // {
       access_groups = m.tags;
@@ -37,11 +38,16 @@ let
         )
       ]
     else
-      [ (base // { _tier = m.provider; }) ];
+      [ base ]
+      # Keep the qualified route plan-only; the ordinary Gemini name can fall back.
+      ++ lib.optional (m.provider == "google-ai-plan") (
+        base // { model_name = canonicalName (lib.removePrefix "google-ai-plan/" m.model); }
+      );
 
   # Provider priority when multiple deployments share a model_name (lower `order`
   # is tried first in LiteLLM): subscriptions/quotas before metered APIs.
   tierOrder = [
+    "google-ai-plan"
     "claude-oauth"
     "claude-api"
     "github"
