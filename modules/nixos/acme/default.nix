@@ -17,6 +17,7 @@ let
   zoneOf =
     name:
     lib.findFirst (zone: name == zone || lib.hasSuffix ".${zone}" name) null (lib.attrNames zones);
+  enabledCerts = lib.filterAttrs (name: cert: cert.enable && zoneOf name != null) cfg;
 in
 {
   options.codgician.acme = lib.mkOption {
@@ -74,15 +75,23 @@ in
         {
           domain = name;
           email = "codgician@outlook.com";
-          environmentFile = config.codgician.secrets.files.${zone.credential}.path;
+          environmentFile = config.sops.secrets.${zone.credential}.path;
           inherit (zone) dnsProvider;
           group = with config.services.nginx; lib.mkIf enable user;
           inherit (cert) reloadServices;
           extraDomainNames = lib.lists.unique cert.extraDomainNames;
           postRun = lib.mkIf (cert.postRun != null) cert.postRun;
         }
-      ) (lib.filterAttrs (name: cert: cert.enable && zoneOf name != null) cfg);
+      ) enabledCerts;
     };
+
+    # Map over fixed `zones` keys so `sops.secrets` attribute names stay static.
+    sops.secrets = lib.mapAttrs' (
+      zoneName: zone:
+      lib.nameValuePair zone.credential (
+        lib.mkIf (lib.any (name: zoneOf name == zoneName) (builtins.attrNames enabledCerts)) { }
+      )
+    ) zones;
 
     assertions = lib.mapAttrsToList (name: _: {
       assertion = zoneOf name != null;

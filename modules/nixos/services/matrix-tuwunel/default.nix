@@ -82,7 +82,7 @@ in
               "turn:${turn}?transport=tcp"
               "turns:${turn}:5349?transport=tcp"
             ];
-          turn_secret_file = config.codgician.secrets.files.coturn-auth-secret.path;
+          turn_secret_file = config.sops.secrets."tuwunel/coturn-auth-secret".path;
           turn_ttl = 86400;
         }
         // lib.optionalAttrs cfg.zfsOptimizations {
@@ -96,7 +96,7 @@ in
             {
               brand = "authelia";
               client_id = serviceName;
-              client_secret_file = config.codgician.secrets.files.tuwunel-oidc-secret-authelia-main.path;
+              client_secret_file = config.sops.secrets.tuwunel-oidc-secret-authelia-main.path;
               issuer_url = config.codgician.services.authelia.instances.main.url;
               callback_url = "https://${domain}/_matrix/client/unstable/login/sso/callback/${serviceName}";
               default = true;
@@ -118,11 +118,11 @@ in
         BindPaths = lib.mkIf (cfg.dataPath != "/var/lib/tuwunel") [
           "${cfg.dataPath}:/var/lib/tuwunel"
         ];
-        # Use static user for agenix secret ownership
+        # Use static user for sops secret ownership
         DynamicUser = lib.mkForce false;
       };
 
-      # Create static user and group (required for agenix secrets)
+      # Create static user and group (required for sops secrets)
       users.users.tuwunel = {
         group = "tuwunel";
         isSystemUser = true;
@@ -130,16 +130,20 @@ in
       users.groups.tuwunel.members = [ "nginx" ];
 
       # sops secrets
-      codgician.secrets.files = {
+      sops.secrets = {
         tuwunel-oidc-secret-authelia-main = {
           owner = serviceUser;
           group = serviceUser;
           mode = "0600";
+          restartUnits = [ "tuwunel.service" ];
         };
-        coturn-auth-secret = {
+        # Alias: coturn reads the same secret as its own user
+        "tuwunel/coturn-auth-secret" = {
+          sopsFile = lib.codgician.secretsDir + "/files/coturn-auth-secret.sops";
           owner = serviceUser;
           group = serviceUser;
           mode = "0600";
+          restartUnits = [ "tuwunel.service" ];
         };
       };
 

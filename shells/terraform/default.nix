@@ -14,7 +14,6 @@ let
     ]
   );
   tfConfig = outputs.packages.${pkgs.stdenv.hostPlatform.system}.terraform-config;
-  secretsApp = outputs.apps.${pkgs.stdenv.hostPlatform.system}.secrets.program;
   terraformShell = pkgs.writeShellScript "terraform-shell" ''
     ${lib.getExe terraform} init -upgrade || exit
     exec "$SHELL"
@@ -36,6 +35,8 @@ pkgs.mkShell {
     rm -f -- config.tf.json || exit
     cp ${tfConfig} config.tf.json || exit
 
-    exec ${secretsApp} exec-env terraform.json -- ${terraformShell}
+    exec ${lib.getExe pkgs.sops} exec-env ${
+      toString (lib.codgician.secretsDir + "/files/terraform.json")
+    } -- ${terraformShell}
   '';
 }

@@ -1,99 +1,70 @@
 # Secrets design
 
-## Policy
+## Declarations
 
-`secrets/secrets.nix` is the source of truth. Each secret declares the systems
-that receive it and the users who may operate on it:
-
-```nix
-grafana-admin-password = {
-  hosts = with hosts; [ paimon ];
-  users = with users; [ codgi ];
-  expires = "2027-01-01"; # optional
-};
-```
-
-`hosts.paimon` and `users.codgi` are records built from the SSH public keys in
-`pubkeys.nix`. The separate lists express policy, not different cryptography:
-both become age recipients, while only `hosts` controls sops-nix deployment.
-The record tags make putting a user in `hosts`, or a host in `users`, an
-evaluation error.
-
-Both lists default to empty, so operator-only secrets can omit `hosts`, and
-host-only secrets can omit `users`.
-
-Age recipient strings are not maintained in Nix. `secrets sync` converts the
-declared SSH public keys with `ssh-to-age` and generates `.sops.yaml`. The
-conversion is deterministic and handles only public key material.
-
-## Encrypted documents
-
-`data/*.json` are standard structured SOPS documents. The Nix module reads only
-their visible keys to locate each declared secret; it does not infer access from
-ciphertext metadata. Existing documents may contain several values with the
-same policy. Evaluation fails if declarations in one document have different
-host or user lists, preventing an accidental union of their access.
-
-New secrets default to `data/<secret>.json`, so their access can change without
-moving other values. The operator-only Terraform document remains a bundle so
-`sops exec-env` can pass it directly to Terraform without rendering shell code.
-
-`.sops.yaml` and the recipient stanzas embedded in every document are generated
-artifacts of the Nix policy. Removing a recipient is not effective until
-`secrets rekey` rewrites the encrypted data key.
-
-## Host activation
-
-The generic module selects secrets from `secrets.<name>.hosts` and translates
-them to native `sops.secrets` declarations. Consumers keep using:
+Access is pulled from host configurations; there is no central policy file.
+A module that needs a secret declares it natively:
 
 ```nix
-config.codgician.secrets.files.<name>.path
-config.codgician.secrets.templates.<name>.path
+sops.secrets.grafana-admin-password.owner = "grafana";
+sops.templates."litellm-env".content = ''
+  LITELLM_MASTER_KEY=${config.sops.placeholder.litellm-master-key}
+'';
 ```
 
-SSH host-key decryption is unchanged. On NixOS, sops-nix keeps decrypted
-generations on its ramfs under `/run/secrets.d`; `/run/secrets` points to the
-active generation. Darwin uses the sops-nix RAM-backed volume. Plaintext does
-not enter the Nix store.
+Consumers read `config.sops.secrets.<name>.path` and
+`config.sops.templates.<name>.path`. `sops.secrets.<name>.sopsFile` defaults to
+`secrets/files/<name>.sops`, and the default format is binary.
 
-A system may hold more than one identity. `codgician.secrets.hosts` lists them
-and defaults to the system's own host name; only secrets granted to every listed
-host are deployed. The installer ISO lists every host it can boot and starts
-activation only after `rescue unlock` links one of their host keys (see
-[NixOS Recovery](./nixos-recovery.md)).
+Home Manager modules declare `codgician.secrets.files` and
+`codgician.secrets.templates`; the users module defines those options and
+bridges them to the system's `sops.secrets` and `sops.templates`, owned by that
+user. Template content is a `ref: ...` function (`ref "<name>"`), whose secret
+dependencies are discovered automatically. Home Manager consumers read paths
+from `osConfig.sops.*`.
 
-## Templates
+## Files and keys
 
-Composed files remain individually managed under `secrets/templates/`. Each
-template references secrets directly in its content:
+- `secrets/files/*.sops`: one binary SOPS document per secret.
+- `secrets/files/terraform.json`: operator-only structured document consumed by
+  `sops exec-env`.
+- `secrets/pubkeys.nix`: `hosts` (SSH host keys), `hostAge` (their age
+  recipients, checked against `ssh-to-age`), `users.codgi` (operator
+  `ssh-ed25519` key, used directly as recipient) and `loginKeys`.
+- `secrets/meta.nix`: `operatorOnly` (files no host declares) and `expires`
+  (checked by `nix run .#chkexp`).
 
-```nix
-{ ref }:
-{
-  content = ''
-    LITELLM_MASTER_KEY=${ref "litellm-master-key"}
-  '';
-}
-```
+Each file's recipients are every host whose configuration declares it, plus the
+operator. `.sops.yaml` and the recipient stanzas in each document are generated
+from that; removing a recipient takes effect only after `secrets rekey`.
 
-The module derives dependencies from the `ref` calls in `content`, checks that
-the host receives all of them, and substitutes native sops-nix placeholders.
-There is no separate reference list.
+## Evaluation checks
+
+`modules/generic/system/secrets` asserts that:
+
+- every declared file under `secrets/files/` is encrypted to all identities in
+  `codgician.secrets.hosts`;
+- every file is listed in `codgician.secrets.allowedSecrets`, when set;
+- `neededForUsers` secrets are owned by `root:root`.
+
+Hosts decrypt with their SSH host key; plaintext stays in RAM and never enters
+the Nix store.
+
+## Rescue ISO
+
+The installer ISO sets `codgician.secrets.hosts` to every host it can boot, so
+`secrets rekey` encrypts its secrets to all of them, and pins
+`codgician.secrets.allowedSecrets` so enabling another module cannot widen
+fleet-wide access. Activation starts only after `rescue unlock` links one of
+those host keys (see [NixOS Recovery](./nixos-recovery.md)).
 
 ## Commands
 
-- `secrets sync` generates `.sops.yaml` from the Nix records.
-- `secrets check` compares Nix policy, `.sops.yaml`, and embedded recipients
-  without decrypting values.
-- `secrets create <secret>` creates a declared secret through SOPS.
-- `secrets edit <secret>` decrypts only the selected secret into a protected
-  temporary plaintext file, opens that value in the editor, and updates only
-  that key.
-- `secrets rekey` syncs policy and runs `sops updatekeys`.
-- `secrets exec-env <document.json> -- <command>` runs a command with one SOPS
-  document exposed as environment variables.
-
-Operator commands derive an age identity temporarily from the operator SSH
-private key. The temporary identity and editor plaintext files are mode `0600`
-and removed on exit.
+- `secrets sync` regenerates `.sops.yaml`.
+- `secrets check` verifies `pubkeys.nix`, `.sops.yaml`, undeclared or missing
+  files, and recipients without decrypting.
+- `secrets create <name>` creates a declared file.
+- `secrets edit <name>` edits an existing file.
+- `secrets rekey` runs `sops updatekeys` on files whose recipients drifted.
+- `secrets exec-env <file> -- <command>` runs a command with a structured
+  document as environment variables.

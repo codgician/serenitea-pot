@@ -104,10 +104,11 @@ in
       };
     };
 
-    codgician.secrets.files."sasl-xoauth2" = {
+    sops.secrets."sasl-xoauth2" = {
       owner = cfg.user;
       inherit (cfg) group;
       mode = "0600";
+      restartUnits = [ "postfix.service" ];
     };
 
     codgician.system = {
@@ -128,7 +129,7 @@ in
 
     environment.etc."sasl-xoauth2.conf" = {
       mode = "direct-symlink";
-      source = config.codgician.secrets.files.sasl-xoauth2.path;
+      source = config.sops.secrets.sasl-xoauth2.path;
     };
 
     # Add an activation script to check token file existence

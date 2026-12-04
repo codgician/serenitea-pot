@@ -106,9 +106,9 @@ in
           };
 
           security = {
-            secret_key = "$__file{${config.codgician.secrets.files.grafana-secret-key.path}}";
+            secret_key = "$__file{${config.sops.secrets.grafana-secret-key.path}}";
             strict_transport_security = true;
-            admin_password = "$__file{${config.codgician.secrets.files.grafana-admin-password.path}}";
+            admin_password = "$__file{${config.sops.secrets.grafana-admin-password.path}}";
           };
 
           server = {
@@ -126,7 +126,7 @@ in
             name = "Authelia";
             icon = "signin";
             client_id = "grafana";
-            client_secret = "$__file{${config.codgician.secrets.files.grafana-oidc-secret-authelia-main.path}}";
+            client_secret = "$__file{${config.sops.secrets.grafana-oidc-secret-authelia-main.path}}";
             scopes = [
               "openid"
               "profile"
@@ -224,7 +224,7 @@ in
       ];
 
       # sops secrets
-      codgician.secrets.files =
+      sops.secrets =
         lib.genAttrs
           [
             "grafana-admin-password"
@@ -233,6 +233,7 @@ in
           ]
           (_: {
             owner = serviceName;
+            restartUnits = [ "grafana.service" ];
           });
     })
   ];

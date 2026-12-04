@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ ... }:
 {
   codgician = {
     services.nixos-vscode-server.enable = true;
@@ -12,19 +12,16 @@
       };
     };
 
-    users.codgi = with lib.codgician; {
+    users.codgi = {
       enable = true;
-      hashedPasswordAgeFile = getAgeSecretPathFromName "codgi-hashed-password";
+      hashedPasswordSecret = "codgi-hashed-password";
     };
   };
 
   home-manager.users.codgi = {
     codgician.codgi = {
       claude-code.enable = true;
-      codex = {
-        enable = true;
-        package = pkgs.codex-wrapped;
-      };
+      codex.enable = true;
       dev.nix.enable = true;
       git.enable = true;
       oh-my-pi.enable = true;

@@ -15,6 +15,22 @@ rec {
     zibai = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBz7WFyT4JCS8LkOnNhwBcaWuFnap1/x4VJFqBz4vXnP" ];
   };
 
+  # Age recipients derived from `hosts` via `ssh-to-age` (verified by `secrets check`).
+  hostAge = {
+    fischl = "age1cpczjrcpde42ejyly34hez3dujj7uh9876l394sghmllcrrne58qwm0fle";
+    focalors = "age1knaylhuawn4g8xduydrph00v32eg6lc8xcd93uu4tm0tw92y0arslqnw5v";
+    furina = "age1jqt0zj2t4g4gje3vx90dwff5cnm6ttvq05j8hcchxlxhh065xe7skfp9as";
+    jahoda = "age13lvf32h446hjz95mcfuzwpe3fwmgexuws8kmmvawhruwlcqch4wqxkxrdp";
+    lumine = "age1c00mjvcpttmqyqgw7qn2tvpz20d4qzjql04h3cmg4ra3l73d2vkqhat6uh";
+    nahida = "age1sv7k78q0t6ezp4rdsqfdsghzt8l0ta7ccjvcs0glay8qhfj2geaqkx7j3p";
+    odette = "age1jkvv5ehthe2jprgj6fmwrkzj3yn9z8rh008yy2nts5gjg72sgdmq8s3jca";
+    paimon = "age1hxhsmkyhumkmeqfzrwcru08zm7kynae2q9amqksfju0j3dta64asyqrpkn";
+    sandrone = "age1j9mtcl7wcqa4fl0t0298x06zc8wlkrq3e6us7kh67qe028xgavfs7dzzhe";
+    wanderer = "age10eydhz4ye6y70kqj0qm95c7clk0xy4mnn4hsgywm4dtq8hwnvstqstunqe";
+    xianyun = "age1qxvd2h9zqt2engu6n7kvxzexg3hx53457qdpnv043ftmzrspp5qqh7dj3a";
+    zibai = "age1elg7cj0cntdgwj8z5rk62qlfu9t9shwz7x46d9xpust0dvr3qu3se6twh9";
+  };
+
   users = {
     codgi = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM/Mohin9ceHn6zpaRYWi3LeATeXI7ydiMrP3RsglZ2r" ];
     shijiazhang = [

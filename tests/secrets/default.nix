@@ -1,10 +1,8 @@
-# Which secrets and templates the secrets module deploys for a set of host
-# identities, and where a secret needed before users exist lands. Decryption
-# itself is sops-nix's.
+# Where declared secrets come from, which ones a set of host identities may
+# declare, where a secret needed before users exist lands, and what home
+# modules bridge into the system. Decryption itself is sops-nix's.
 { lib, pkgs, ... }:
 let
-  fixtures = ./fixtures;
-
   node = lib.codgician.mkNixosSystem {
     hostName = "secrets";
     inherit (pkgs.stdenv.hostPlatform) system;
@@ -19,60 +17,68 @@ let
           };
           system.stateVersion = "26.05";
 
-          # Only what both may decrypt is deployed.
+          # Every declared secret must be encrypted to both.
           codgician.secrets.hosts = [
             "jahoda"
             "lumine"
           ];
 
-          codgician.secrets.files.test-password = {
-            sopsFile = fixtures + "/test-password";
-            format = "binary";
-            neededForUsers = true;
+          sops.secrets = {
+            github-access-token = { };
+            # Outside secrets/files/, so exempt from the recipient check.
+            test-password = {
+              sopsFile = ./fixtures/test-password;
+              neededForUsers = true;
+            };
           };
           users.users.loginuser = {
             isNormalUser = true;
-            hashedPasswordFile = config.codgician.secrets.files.test-password.path;
+            hashedPasswordFile = config.sops.secrets.test-password.path;
           };
-          # The owner of the templates
-          users.users.codgi.isNormalUser = true;
         }
       )
     ];
   };
   inherit (node) config;
+  nodeWith = module: (node.extendModules { modules = [ module ]; }).config;
 
+  # What the secrets module rejects, by the first line of its message.
   rejected =
     module:
-    map (check: check.message) (
-      lib.filter (check: !check.assertion && lib.hasPrefix "codgician.secrets" check.message)
-        (node.extendModules { modules = [ module ]; }).config.assertions
+    lib.sort lib.lessThan (
+      lib.filter
+        (
+          message:
+          lib.any (prefix: lib.hasPrefix prefix message) [
+            "sops.secrets."
+            "secrets/files/"
+            "Secrets not in codgician.secrets.allowedSecrets"
+          ]
+        )
+        (
+          map (check: lib.head (lib.splitString "\n" check.message)) (
+            lib.filter (check: !check.assertion) (nodeWith module).assertions
+          )
+        )
     );
 
-  expectations = {
-    "secrets of jahoda and lumine" = {
-      actual = lib.genAttrs [
-        "sing-codgi-ss-password"
-        "anubis-ed25519-private-key-hex"
-        "mdatp-onboard"
-      ] (name: config.codgician.secrets.files ? ${name});
-      expected = {
-        sing-codgi-ss-password = true;
-        anubis-ed25519-private-key-hex = false;
-        mdatp-onboard = false;
-      };
+  # codgi with a home module that needs a secret file and a template.
+  bridged = nodeWith {
+    codgician.users.codgi.enable = true;
+    home-manager.users.codgi = {
+      home.stateVersion = "26.05";
+      codgician.codgi.oh-my-pi.enable = true;
     };
+  };
 
-    "templates of jahoda and lumine" = {
-      actual = lib.genAttrs [
-        "sing-codgi-ss-client-password"
-        "sing-itscd-ss-client-password"
-        "anubis-env"
-      ] (name: config.sops.templates ? ${name});
+  expectations = {
+    "a secret's default source" = {
+      actual = {
+        inherit (config.sops.secrets.github-access-token) sopsFile format;
+      };
       expected = {
-        sing-codgi-ss-client-password = true;
-        sing-itscd-ss-client-password = false;
-        anubis-env = false;
+        sopsFile = lib.codgician.secretsDir + "/files/github-access-token.sops";
+        format = "binary";
       };
     };
 
@@ -87,18 +93,55 @@ let
       };
     };
 
-    "what the secrets module rejects" = {
+    "what the secrets module accepts" = {
+      actual = rejected { };
+      expected = [ ];
+    };
+
+    "a secret needed before users exist owned by a user" = {
       actual = rejected {
         users.users.testsvc = {
           isSystemUser = true;
           group = "testsvc";
         };
         users.groups.testsvc = { };
-        codgician.secrets.files.test-password.owner = "testsvc";
+        sops.secrets.test-password.owner = "testsvc";
       };
+      expected = [ "sops.secrets.test-password: neededForUsers requires root:root ownership." ];
+    };
+
+    "a secret not encrypted to every host identity" = {
+      actual = rejected { sops.secrets.anubis-ed25519-private-key-hex = { }; };
       expected = [
-        "codgician.secrets.files.test-password: neededForUsers requires root:root ownership."
+        "secrets/files/anubis-ed25519-private-key-hex.sops is not encrypted to host(s): jahoda."
       ];
+    };
+
+    "a secret outside the allowlist" = {
+      actual = rejected {
+        codgician.secrets.allowedSecrets = [ "github-access-token.sops" ];
+        sops.secrets.exa-api-key = { };
+      };
+      expected = [ "Secrets not in codgician.secrets.allowedSecrets: exa-api-key.sops." ];
+    };
+
+    "secrets a home module asks for" = {
+      actual = {
+        litellmOwner = bridged.sops.secrets.litellm-user-api-key.owner;
+        # Only rendered into the template, as root.
+        exaOwnedByRoot = lib.elem bridged.sops.secrets.exa-api-key.owner [
+          null
+          "root"
+        ];
+        templateOwner = bridged.sops.templates.omp-env.owner;
+        templateRefersExa = lib.hasInfix bridged.sops.placeholder.exa-api-key bridged.sops.templates.omp-env.content;
+      };
+      expected = {
+        litellmOwner = "codgi";
+        exaOwnedByRoot = true;
+        templateOwner = "codgi";
+        templateRefersExa = true;
+      };
     };
   };
 

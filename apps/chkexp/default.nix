@@ -3,11 +3,17 @@
 let
   thresholdInDays = 30;
 
-  expiryDates = lib.pipe (import (lib.codgician.secretsDir + "/secrets.nix")).secrets [
-    builtins.attrValues
-    (builtins.map (secret: secret.expires))
-    (builtins.filter (expires: expires != null))
-  ];
+  secretsMeta = import (lib.codgician.secretsDir + "/meta.nix");
+  secretFiles = builtins.readDir (lib.codgician.secretsDir + "/files");
+
+  staleExpiryKeys = builtins.filter (name: (secretFiles.${name} or null) != "regular") (
+    builtins.attrNames secretsMeta.expires
+  );
+
+  expiryDates =
+    assert lib.assertMsg (staleExpiryKeys == [ ])
+      "secrets/meta.nix: `expires` references missing files under secrets/files/: ${lib.concatStringsSep ", " staleExpiryKeys}";
+    builtins.attrValues secretsMeta.expires;
 
   nearestExpiryDate = builtins.foldl' lib.min "9999-12-31" expiryDates;
 in

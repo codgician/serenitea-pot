@@ -38,4 +38,4 @@ One option per site; the option descriptions in `modules/nixos/services/nginx/de
 
 **Move a service**: move its `enable` line and data-dir options between the two hosts' files, and point the public entry's `proxyPass` at the new host (a `let` binding for its address in that file).
 
-Intentional copies, because they cannot read each other: backend addresses wherever something connects to a host; the labels of the CNAME list; the LiteLLM URL in `hm-modules/codgi/generic/agents.nix` and `secrets/templates/open-webui-env.nix`; xianyun's public addresses in its `hardware.nix` and `records/xianyun.nix`.
+Intentional copies, because they cannot read each other: backend addresses wherever something connects to a host; the labels of the CNAME list; the LiteLLM URL in `hm-modules/codgi/generic/agents.nix` and `modules/nixos/services/open-webui/default.nix`; xianyun's public addresses in its `hardware.nix` and `records/xianyun.nix`.

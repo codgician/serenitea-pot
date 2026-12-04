@@ -18,6 +18,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    codgician.secrets.files = [ "litellm-user-api-key" ];
+
     home.packages = [ pkgs.llm-agents.agent-browser ];
     # Bypass programs.claude-code.skills: Home Manager inspects those paths
     # during evaluation, which would realize these target-platform sources.

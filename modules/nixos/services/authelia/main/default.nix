@@ -80,13 +80,13 @@ in
           ;
 
         secrets = {
-          jwtSecretFile = config.codgician.secrets.files."authelia-main-jwt".path;
-          sessionSecretFile = config.codgician.secrets.files."authelia-main-session".path;
-          storageEncryptionKeyFile = config.codgician.secrets.files."authelia-main-storage".path;
+          jwtSecretFile = config.sops.secrets."authelia-main-jwt".path;
+          sessionSecretFile = config.sops.secrets."authelia-main-session".path;
+          storageEncryptionKeyFile = config.sops.secrets."authelia-main-storage".path;
         };
 
         settingsFiles = [
-          config.codgician.secrets.files."authelia-main-jwks".path
+          config.sops.secrets."authelia-main-jwks".path
         ];
 
         settings = {
@@ -266,7 +266,7 @@ in
       };
 
       # sops secrets
-      codgician.secrets.files =
+      sops.secrets =
         lib.genAttrs
           [
             "authelia-main-jwt"
@@ -274,10 +274,11 @@ in
             "authelia-main-storage"
             "authelia-main-jwks"
           ]
-          (name: {
+          (_: {
             owner = cfg.user;
             inherit (cfg) group;
             mode = "0600";
+            restartUnits = [ "${serviceName}.service" ];
           });
 
       # Persist default data directory

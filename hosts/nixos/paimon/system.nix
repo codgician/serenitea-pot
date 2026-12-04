@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 {
   codgician = {
     services = {
@@ -233,17 +233,17 @@
 
     virtualization.podman.enable = true;
 
-    users = with lib.codgician; {
+    users = {
       codgi = {
         enable = true;
-        hashedPasswordAgeFile = getAgeSecretPathFromName "codgi-hashed-password";
-        passwordAgeFile = getAgeSecretPathFromName "codgi-password";
+        hashedPasswordSecret = "codgi-hashed-password";
+        passwordSecret = "codgi-password";
       };
 
       smb = {
         enable = true;
-        hashedPasswordAgeFile = getAgeSecretPathFromName "smb-hashed-password";
-        passwordAgeFile = getAgeSecretPathFromName "smb-password";
+        hashedPasswordSecret = "smb-hashed-password";
+        passwordSecret = "smb-password";
       };
     };
   };
@@ -251,10 +251,7 @@
   home-manager.users.codgi = {
     codgician.codgi = {
       dev.nix.enable = true;
-      codex = {
-        enable = true;
-        package = pkgs.codex-wrapped;
-      };
+      codex.enable = true;
       git.enable = true;
       herdr.enable = true;
       mcp.enable = true;

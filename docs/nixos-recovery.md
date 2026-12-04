@@ -38,4 +38,4 @@ Persistent state lives under the path `rescue status` reports as `Persist`. Copy
 
 ## Maintenance
 
-The ISO deploys only secrets granted to every host with its own disks (`codgician.secrets.hosts`), so any host's key unlocks them all. A new bare-metal or VM host must therefore receive codgi's shared secrets, or the ISO fails to evaluate. The rescue flow is covered by `nix build .#legacyPackages.x86_64-linux.vmTests.rescue`.
+The ISO deploys only the secrets in `codgician.secrets.allowedSecrets`, encrypted to every host with its own disks (`codgician.secrets.hosts`), so any host's key unlocks them all. After adding a new host's `hosts` and `hostAge` entries to `secrets/pubkeys.nix`, `nix run .#secrets -- rekey` encrypts them to it; until then, the ISO fails to evaluate. The rescue flow is covered by `nix build .#legacyPackages.x86_64-linux.vmTests.rescue`.

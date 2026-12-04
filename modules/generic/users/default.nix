@@ -39,32 +39,31 @@ let
         '';
       };
 
-      extraAgeFiles = lib.mkOption {
-        type = types.listOf types.path;
+      extraSecrets = lib.mkOption {
+        type = types.listOf types.str;
         default = [ ];
         description = ''
-          Paths to `.age` secret files owned by user "${name}" excluding `hashedPasswordAgeFile`.
+          Names of secrets owned by user "${name}" excluding `hashedPasswordSecret`.
         '';
       };
 
-      hashedPasswordAgeFile = lib.mkOption {
-        type = with types; nullOr path;
+      hashedPasswordSecret = lib.mkOption {
+        type = with types; nullOr str;
         default = null;
         visible = isLinux;
         description = ''
-          Path identifying the hashed-password secret (its basename without the
-          .age suffix selects the managed secret). Decrypted early as a
+          Name of the hashed-password secret. Decrypted early as a
           neededForUsers secret so it backs users.users.<name>.hashedPasswordFile.
         '';
       };
 
-      passwordAgeFile = lib.mkOption {
-        type = with types; nullOr path;
+      passwordSecret = lib.mkOption {
+        type = with types; nullOr str;
         default = null;
         description = ''
-          Path identifying the plaintext-password secret (basename without .age
-          selects the managed secret). Consumed at runtime (e.g. by smbpasswd);
-          this option does not set the login password.
+          Name of the plaintext-password secret, owned by user "${name}".
+          Consumed at runtime (e.g. by smbpasswd); this option does not set the
+          login password.
         '';
       };
     }
@@ -89,9 +88,9 @@ let
         assertion =
           !isLinux
           || config.users.users.${name}.isSystemUser
-          || cfg.${name}.hashedPasswordAgeFile != null
+          || cfg.${name}.hashedPasswordSecret != null
           || config.users.users.${name}.hashedPassword != "!";
-        message = ''User "${name}" would be locked: set `hashedPasswordAgeFile` or a password.'';
+        message = ''User "${name}" would be locked: set `hashedPasswordSecret` or a password.'';
       }
     ];
 
@@ -104,31 +103,26 @@ let
         (import ./${name} { inherit config lib pkgs; })
 
         {
-          codgician.secrets.files =
-            let
-              nameOf = lib.codgician.getAgeSecretNameFromPath;
-              # passwordAgeFile (plaintext, read at runtime e.g. by smbpasswd) and
-              # extraAgeFiles stay user-owned in /run/secrets.
-              runtimeNames = builtins.map nameOf (
-                cfg.${name}.extraAgeFiles
-                ++ lib.optional (cfg.${name}.passwordAgeFile != null) cfg.${name}.passwordAgeFile
-              );
-              # hashedPasswordAgeFile feeds users.users.<name>.hashedPasswordFile,
-              # read before /run/secrets exists, so it must decrypt early
-              # (neededForUsers) and therefore be root-owned.
-              hashedNames = lib.optional (cfg.${name}.hashedPasswordAgeFile != null) (
-                nameOf cfg.${name}.hashedPasswordAgeFile
-              );
-
-              runtimeDecls = lib.genAttrs runtimeNames (_: {
+          sops.secrets = lib.mkMerge [
+            # passwordSecret (plaintext, read at runtime e.g. by smbpasswd) and
+            # extraSecrets stay user-owned in /run/secrets.
+            (lib.genAttrs
+              (
+                cfg.${name}.extraSecrets
+                ++ lib.optional (cfg.${name}.passwordSecret != null) cfg.${name}.passwordSecret
+              )
+              (_: {
                 owner = name;
-              });
-              hashedDecls = lib.genAttrs hashedNames (_: {
-                neededForUsers = true;
-              });
-            in
-            # hashed wins on collision (root + neededForUsers).
-            runtimeDecls // hashedDecls;
+              })
+            )
+
+            # hashedPasswordSecret feeds users.users.<name>.hashedPasswordFile,
+            # read before /run/secrets exists, so it must decrypt early
+            # (neededForUsers) and therefore be root-owned.
+            (lib.mkIf (isLinux && cfg.${name}.hashedPasswordSecret != null) {
+              ${cfg.${name}.hashedPasswordSecret}.neededForUsers = true;
+            })
+          ];
 
           codgician.system = lib.optionalAttrs (config.codgician.system ? impermanence) {
             # Impermanence: persist home directory if enabled
@@ -154,12 +148,9 @@ let
             inherit (cfg.${name}) extraGroups;
           }
           // lib.optionalAttrs isLinux (
-            if cfg.${name}.hashedPasswordAgeFile != null then
+            if cfg.${name}.hashedPasswordSecret != null then
               {
-                hashedPasswordFile =
-                  config.codgician.secrets.files."${lib.codgician.getAgeSecretNameFromPath
-                    cfg.${name}.hashedPasswordAgeFile
-                  }".path;
+                hashedPasswordFile = config.sops.secrets.${cfg.${name}.hashedPasswordSecret}.path;
               }
             else
               { hashedPassword = lib.mkDefault "!"; }
@@ -170,13 +161,65 @@ let
         { users = lib.optionalAttrs (users ? knownUsers) { knownUsers = [ name ]; }; }
 
         # Import home-manager modules only when there are HM modules for this user
-        (lib.mkIf (hmModules ? "${name}") {
-          home-manager.users.${name} =
-            { ... }:
-            {
-              imports = [ hmModules.${name}.${if isLinux then "nixos" else "darwin"} ];
+        (lib.mkIf (hmModules ? "${name}") (
+          let
+            hmSecretsModule = {
+              options.codgician.secrets = {
+                files = lib.mkOption {
+                  type = lib.types.listOf lib.types.str;
+                  default = [ ];
+                  description = "Secret names this user needs direct file read access to.";
+                };
+                templates = lib.mkOption {
+                  type = lib.types.attrsOf (
+                    lib.types.submodule {
+                      options = {
+                        content = lib.mkOption {
+                          type = lib.types.functionTo lib.types.lines;
+                          description = "Function taking `ref` (secretName -> placeholder) and returning rendered template content.";
+                        };
+                      };
+                    }
+                  );
+                  default = { };
+                  description = "sops-nix templates rendered for this user.";
+                };
+              };
             };
-        })
+            hmSecrets = config.home-manager.users.${name}.codgician.secrets;
+            sentinel = secret: "<SOPS:${secret}:PLACEHOLDER>";
+            parseRefs =
+              content:
+              map builtins.head (
+                builtins.filter builtins.isList (builtins.split "<SOPS:([a-z0-9-]+):PLACEHOLDER>" content)
+              );
+            templateRefs = lib.unique (
+              lib.concatMap (tpl: parseRefs (tpl.content sentinel)) (builtins.attrValues hmSecrets.templates)
+            );
+          in
+          {
+            home-manager.users.${name} =
+              { ... }:
+              {
+                imports = [
+                  hmSecretsModule
+                  hmModules.${name}.${if isLinux then "nixos" else "darwin"}
+                ];
+              };
+
+            sops.secrets = lib.mkMerge [
+              # Only rendered into templates (as root): no owner.
+              (lib.genAttrs templateRefs (_: { }))
+              (lib.genAttrs hmSecrets.files (_: {
+                owner = name;
+              }))
+            ];
+            sops.templates = lib.mapAttrs (_: tpl: {
+              owner = name;
+              content = tpl.content (secret: config.sops.placeholder.${secret});
+            }) hmSecrets.templates;
+          }
+        ))
       ]
     );
 in

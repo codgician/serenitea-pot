@@ -67,7 +67,7 @@ in
       min-port = relayPortRange.from;
       max-port = relayPortRange.to;
       use-auth-secret = true;
-      static-auth-secret-file = config.codgician.secrets.files.coturn-auth-secret.path;
+      static-auth-secret-file = config.sops.secrets."coturn/auth-secret".path;
       cert = "${cert.directory}/fullchain.pem";
       pkey = "${cert.directory}/key.pem";
       # Coturn 4.16 disables the CLI and TLS versions below 1.2 by default.
@@ -95,10 +95,13 @@ in
       '';
     };
 
-    codgician.secrets.files.coturn-auth-secret = {
+    # Aliased: matrix-tuwunel reads the same secret as its own user.
+    sops.secrets."coturn/auth-secret" = {
+      sopsFile = lib.codgician.secretsDir + "/files/coturn-auth-secret.sops";
       owner = "turnserver";
       group = "turnserver";
       mode = "0400";
+      restartUnits = [ "coturn.service" ];
     };
 
     codgician.acme.${cfg.domain} = {

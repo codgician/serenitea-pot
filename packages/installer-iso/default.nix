@@ -63,9 +63,17 @@ let
             SSH accepts codgi's public keys. To set up Wi-Fi, run `nmtui`.
           '';
 
-          # Deploy only secrets every bootable host can decrypt, so whichever
-          # host `rescue unlock` mounts, its key unlocks them all.
+          # Require every bootable host to decrypt the ISO's secrets, so
+          # whichever host `rescue unlock` mounts unlocks them all.
           codgician.secrets.hosts = builtins.attrNames hosts;
+
+          # Pin the secrets the ISO may carry, so enabling another module
+          # cannot silently widen fleet-wide access.
+          codgician.secrets.allowedSecrets = [
+            "exa-api-key.sops"
+            "github-access-token.sops"
+            "litellm-user-api-key.sops"
+          ];
 
           # Add common utilities
           environment.systemPackages = with pkgs; [
@@ -113,6 +121,7 @@ in
 pkgs.symlinkJoin {
   name = "installer-iso${lib.optionalString gui "-gui"}";
   paths = [ isoSystem.config.system.build.isoImage ];
+  passthru = { inherit isoSystem; };
   meta = {
     description = "NixOS installation and rescue image${lib.optionalString gui " (GNOME)"} customized by codgician";
     platforms = lib.platforms.linux;

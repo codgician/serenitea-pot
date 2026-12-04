@@ -99,10 +99,11 @@ in
     };
 
     # Secrets
-    codgician.secrets.files = lib.genAttrs (builtins.map (x: "sing-${x}-password") cfg.users) (name: {
+    sops.secrets = lib.genAttrs (builtins.map (x: "sing-${x}-password") cfg.users) (name: {
       owner = user;
       inherit group;
       mode = "0600";
+      restartUnits = lib.optional cfg.autoStart "sing-box.service";
     });
   };
 }

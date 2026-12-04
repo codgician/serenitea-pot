@@ -28,6 +28,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    codgician.secrets.files = [ "litellm-user-api-key" ];
+
     home.packages = [ pkgs.llm-agents.agent-browser ];
 
     programs.codex = {
@@ -41,8 +43,11 @@ in
         model_providers.litellm = {
           name = "LiteLLM";
           base_url = "${agents.dendroUrl}/v1";
-          env_key = "OPENAI_API_KEY";
           wire_api = "responses";
+          auth = {
+            command = lib.getExe' pkgs.coreutils "cat";
+            args = [ agents.apiKeyPath ];
+          };
         };
         model = "gpt-6.2-astra";
       }

@@ -34,7 +34,7 @@ in
           server = "sz.${lib.codgician.zone}";
           server_port = 3391;
           method = "2022-blake3-aes-256-gcm";
-          password._secret = config.codgician.secrets.files.${secretName}.path;
+          password._secret = config.sops.secrets.${secretName}.path;
           bind_interface = lib.mkIf (clientCfg.bindInterface != null) clientCfg.bindInterface;
           multiplex = {
             enabled = true;
@@ -58,10 +58,11 @@ in
       };
     };
 
-    codgician.secrets.files.${secretName} = {
+    sops.secrets.${secretName} = {
       owner = "sing-box";
       group = "sing-box";
       mode = "0600";
+      restartUnits = lib.optional cfg.autoStart "sing-box.service";
     };
   };
 }

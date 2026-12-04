@@ -55,6 +55,7 @@ let
           keyFile = "/sysroot/persist/keys/data.key";
         };
         codgician.system.impermanence.enable = true;
+        codgician.secrets.enable = false;
         system.stateVersion = "26.05";
       }
     ];
@@ -101,6 +102,7 @@ in
         cryptsetup
         dosfstools
       ];
+      codgician.secrets.enable = false;
       sops.secrets.test-api-key = {
         sopsFile = fixtures + "/values/test-api-key";
         format = "binary";

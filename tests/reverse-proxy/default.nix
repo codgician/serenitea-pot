@@ -60,10 +60,7 @@ let
           fsType = "ext4";
         };
         system.stateVersion = "26.05";
-        codgician.secrets = {
-          enable = false;
-          files.cloudflare-credential = { };
-        };
+        codgician.secrets.enable = false;
         security.acme.defaults.email = "reverse-proxy@example.invalid";
 
         codgician.services = {

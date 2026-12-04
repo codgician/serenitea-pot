@@ -15,7 +15,7 @@ let
 
   # The container keeps its defaults (0.0.0.0:8000); only the host port is remapped
   settings = {
-    api_key._secret = config.codgician.secrets.files.open-terminal-api-key.path;
+    api_key._secret = config.sops.secrets.open-terminal-api-key.path;
   }
   // cfg.settings;
 in
@@ -70,6 +70,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    sops.secrets.open-terminal-api-key.restartUnits = [ "podman-open-terminal.service" ];
+
     virtualisation.oci-containers.containers.open-terminal = {
       autoStart = true;
       inherit (cfg) image;

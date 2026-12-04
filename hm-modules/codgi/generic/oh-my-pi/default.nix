@@ -99,10 +99,17 @@ in
       Prefer an existing project development environment. For a new persistent project environment, use a flake dev shell with direnv only when the user requests it.
     '';
 
+    codgician.secrets = {
+      files = [ "litellm-user-api-key" ];
+      templates."omp-env".content = ref: ''
+        EXA_API_KEY=${ref "exa-api-key"}
+      '';
+    };
+
     home.packages = [ cfg.package ];
     home.file = {
       ".omp/.env" = {
-        source = config.lib.file.mkOutOfStoreSymlink osConfig.codgician.secrets.templates."omp-env".path;
+        source = config.lib.file.mkOutOfStoreSymlink osConfig.sops.templates."omp-env".path;
         force = true;
       };
     }

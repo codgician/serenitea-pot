@@ -21,7 +21,6 @@ rec {
       "antigravity-cli"
       "claude-code"
       "codex"
-      "droid"
       "github-copilot-cli"
       "oh-my-pi"
       "pi-coding-agent"
@@ -31,7 +30,7 @@ rec {
   # The LiteLLM proxy; the key is read at run time and never enters the store.
   # The litellm module names the site; a macOS host cannot read a NixOS module.
   dendroUrl = "https://dendro.${lib.codgician.zone}";
-  apiKeyPath = osConfig.codgician.secrets.files."litellm-user-api-key".path;
+  apiKeyPath = osConfig.sops.secrets."litellm-user-api-key".path;
   apiKeyCommand = "!cat ${apiKeyPath}";
 
   textModels = osConfig.codgician.models.textGenerationModels;
