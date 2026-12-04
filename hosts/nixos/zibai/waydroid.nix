@@ -25,8 +25,11 @@
 
   users.groups.kiosk = { };
 
-  # Waydroid container (auto-selects waydroid-nftables when nftables is enabled)
-  virtualisation.waydroid.enable = true;
+  # Waydroid container
+  codgician.virtualization.waydroid = {
+    enable = true;
+    autoStart = true;
+  };
 
   # PipeWire for audio (required for Waydroid audio passthrough)
   codgician.system.common.audio.enable = true;
@@ -86,27 +89,4 @@
       "gtk"
     ];
   };
-
-  # Persist waydroid data (images, config)
-  # Note: ZFS dataset needs acltype=posixacl for Android compatibility
-  # (configured in disks.nix for zroot/persist)
-  codgician.system.impermanence.extraItems = [
-    {
-      type = "directory";
-      path = "/var/lib/waydroid";
-    }
-  ];
-
-  # Fix permissions on /var/lib/waydroid so kiosk user can verify initialization
-  # waydroid CLI checks os.path.isfile(waydroid.cfg) and os.path.isdir(rootfs)
-  # which fail if user lacks read+execute permissions on the directory
-  # Use 'z' type to set permissions on existing directory (waydroid service creates it as 0750)
-  systemd.tmpfiles.rules = [
-    "z /var/lib/waydroid 0751 root kiosk -"
-  ];
-
-  # Adds wayland-script for managability
-  # Install `libhoudini` / `libndk` arm translation using
-  # `sudo waydroid-script install libhoudini` (or `libndk`)
-  environment.systemPackages = with pkgs.nur.repos.codgician; [ waydroid-script ];
 }

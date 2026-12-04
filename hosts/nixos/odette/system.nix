@@ -44,7 +44,10 @@ in
       secure-boot.enable = true;
     };
 
-    virtualization.podman.enable = true;
+    virtualization = {
+      podman.enable = true;
+      waydroid.enable = true;
+    };
 
     users.codgi = with lib.codgician; {
       enable = true;
