@@ -1,0 +1,345 @@
+HID: multitouch: Keep Redrix touch surface off while the panel covers it
+
+The ELAN 04f3:323b touchpad in the HP Elite Dragonfly Chromebook (Redrix)
+does not receive the lid or tablet state. With the lid closed or the
+display folded behind the base, the firmware keeps scanning, senses the
+panel and adapts its baseline to it. Once the panel moves away, fingers
+are reported with Confidence cleared, so they reach userspace as
+MT_TOOL_PALM and the pointer stays dead until the firmware drifts back,
+which can take minutes. mt_suspend() even leaves the surface on for
+wakeup, so under a closed lid the touchpad keeps sensing the panel and
+raising reports into a sleeping host.
+
+On this board only, observe SW_LID and SW_TABLET_MODE and stand in for
+the missing signal: switch the surface off as soon as either is set, and
+back on one second after both clear, which makes the firmware
+recalibrate. Probe, open, suspend and resume apply the same state, so no
+path turns the surface on while the panel covers it. Work runs on a
+freezable workqueue, so a change pending at suspend is applied after
+resume; until then the surface stays off. The input handler is
+registered only when the DMI matches.
+
+This follows earlier proposals for this board:
+Link: https://lore.kernel.org/linux-input/20221007182945.1654046-18-acz@semihalf.com/
+Link: https://lore.kernel.org/linux-input/20251111-lid-switch-notifier-v2-0-789723d78d89@google.com/
+
+
+---
+diff --git a/drivers/hid/hid-multitouch.c b/drivers/hid/hid-multitouch.c
+index 4e19a0c..cda3017 100644
+--- a/drivers/hid/hid-multitouch.c
++++ b/drivers/hid/hid-multitouch.c
+@@ -34,13 +34,16 @@
+ #include <linux/bitmap.h>
+ #include <linux/bits.h>
+ #include <linux/device.h>
++#include <linux/dmi.h>
+ #include <linux/hid.h>
+ #include <linux/module.h>
+ #include <linux/slab.h>
++#include <linux/spinlock.h>
+ #include <linux/input/mt.h>
+ #include <linux/jiffies.h>
+ #include <linux/string.h>
+ #include <linux/timer.h>
++#include <linux/workqueue.h>
+ 
+ 
+ MODULE_AUTHOR("Stephane Chatty <chatty@enac.fr>");
+@@ -188,6 +191,10 @@ struct mt_device {
+ 
+ 	struct list_head applications;
+ 	struct list_head reports;
++
++	struct list_head cover_node;	/* in mt_cover_devices */
++	struct delayed_work cover_work;	/* apply mt_cover_switches */
++	bool covered;			/* keep the touch surface off */
+ };
+ 
+ static void mt_post_parse_default_settings(struct mt_device *td,
+@@ -2114,6 +2121,179 @@ static void mt_expired_timeout(struct timer_list *t)
+ 	clear_bit_unlock(MT_IO_FLAGS_RUNNING, &td->mt_io_flags);
+ }
+ 
++/*
++ * Redrix (HP Elite Dragonfly Chromebook) does not wire the lid or tablet
++ * state to its ELAN 04f3:323b touchpad. With the lid closed or the display
++ * folded behind the base, the touchpad keeps scanning, senses the panel and
++ * adapts its baseline to it. Once the panel moves away, fingers are reported
++ * as palms until the baseline drifts back, which can take minutes.
++ *
++ * Stand in for the missing signal: keep the touch surface off while the
++ * panel covers it, through suspend as well, and switch it back on once the
++ * panel has settled away, which makes the firmware recalibrate.
++ */
++#define MT_COVER_SETTLE_MS	1000
++
++static const struct dmi_system_id mt_cover_dmi_table[] = {
++	{
++		.matches = {
++			DMI_MATCH(DMI_SYS_VENDOR, "Google"),
++			DMI_EXACT_MATCH(DMI_PRODUCT_NAME, "Redrix"),
++		},
++	},
++	{ }
++};
++
++static LIST_HEAD(mt_cover_devices);
++static DEFINE_SPINLOCK(mt_cover_lock);
++static unsigned long mt_cover_switches;	/* BIT(SW_LID) | BIT(SW_TABLET_MODE) */
++static bool mt_cover_registered;
++
++static enum report_mode mt_surface_mode(struct mt_device *td)
++{
++	return READ_ONCE(td->covered) ? TOUCHPAD_REPORT_NONE :
++					TOUCHPAD_REPORT_ALL;
++}
++
++static void mt_cover_work(struct work_struct *work)
++{
++	struct mt_device *td = container_of(to_delayed_work(work),
++					    struct mt_device, cover_work);
++	struct hid_device *hdev = td->hdev;
++
++	/* hid_hw_open()/hid_hw_close() also set the surface mode. */
++	guard(mutex)(&hdev->ll_open_lock);
++
++	scoped_guard(spinlock_irqsave, &mt_cover_lock)
++		WRITE_ONCE(td->covered, mt_cover_switches != 0);
++
++	if (!hdev->ll_open_count)
++		return;
++
++	hid_dbg(hdev, "touch surface %s\n", td->covered ? "off" : "on");
++	mt_set_modes(hdev, HID_LATENCY_NORMAL, mt_surface_mode(td));
++}
++
++static void mt_cover_event(struct input_handle *handle, unsigned int type,
++			   unsigned int code, int value)
++{
++	unsigned long switches;
++	struct mt_device *td;
++
++	if (type != EV_SW || (code != SW_LID && code != SW_TABLET_MODE))
++		return;
++
++	guard(spinlock_irqsave)(&mt_cover_lock);
++
++	/* Several switch devices report each change; act on it once. */
++	switches = value ? mt_cover_switches | BIT(code) :
++			   mt_cover_switches & ~BIT(code);
++	if (switches == mt_cover_switches)
++		return;
++
++	mt_cover_switches = switches;
++
++	/*
++	 * Cover at once, uncover once the panel has settled away. Flag the
++	 * cover here so a racing suspend keeps the surface off; the freezable
++	 * workqueue applies a change pending at suspend after resume.
++	 */
++	list_for_each_entry(td, &mt_cover_devices, cover_node) {
++		if (switches)
++			WRITE_ONCE(td->covered, true);
++		mod_delayed_work(system_freezable_wq, &td->cover_work,
++				 switches ? 0 :
++				 msecs_to_jiffies(MT_COVER_SETTLE_MS));
++	}
++}
++
++static int mt_cover_connect(struct input_handler *handler,
++			    struct input_dev *dev,
++			    const struct input_device_id *id)
++{
++	struct input_handle *handle;
++	int error;
++
++	handle = kzalloc_obj(*handle);
++	if (!handle)
++		return -ENOMEM;
++
++	handle->dev = dev;
++	handle->handler = handler;
++	handle->name = "hid-mt-cover";
++
++	error = input_register_handle(handle);
++	if (error)
++		goto err_free_handle;
++
++	error = input_open_device(handle);
++	if (error)
++		goto err_unregister_handle;
++
++	/* A switch may already be set, e.g. when booting with the lid closed. */
++	if (test_bit(SW_LID, dev->sw))
++		mt_cover_event(handle, EV_SW, SW_LID, 1);
++	if (test_bit(SW_TABLET_MODE, dev->sw))
++		mt_cover_event(handle, EV_SW, SW_TABLET_MODE, 1);
++
++	return 0;
++
++err_unregister_handle:
++	input_unregister_handle(handle);
++err_free_handle:
++	kfree(handle);
++	return error;
++}
++
++static void mt_cover_disconnect(struct input_handle *handle)
++{
++	input_close_device(handle);
++	input_unregister_handle(handle);
++	kfree(handle);
++}
++
++static const struct input_device_id mt_cover_switch_ids[] = {
++	{
++		.flags = INPUT_DEVICE_ID_MATCH_EVBIT | INPUT_DEVICE_ID_MATCH_SWBIT,
++		.evbit = { BIT_MASK(EV_SW) },
++		.swbit = { [BIT_WORD(SW_LID)] = BIT_MASK(SW_LID) },
++	},
++	{
++		.flags = INPUT_DEVICE_ID_MATCH_EVBIT | INPUT_DEVICE_ID_MATCH_SWBIT,
++		.evbit = { BIT_MASK(EV_SW) },
++		.swbit = { [BIT_WORD(SW_TABLET_MODE)] = BIT_MASK(SW_TABLET_MODE) },
++	},
++	{ }
++};
++
++static struct input_handler mt_cover_switch_handler = {
++	.event = mt_cover_event,
++	.connect = mt_cover_connect,
++	.disconnect = mt_cover_disconnect,
++	.name = "hid-mt-cover",
++	.id_table = mt_cover_switch_ids,
++};
++
++static void mt_add_cover(struct mt_device *td)
++{
++	struct hid_device *hdev = td->hdev;
++
++	if (!mt_cover_registered || hdev->bus != BUS_I2C ||
++	    hdev->vendor != USB_VENDOR_ID_ELAN || hdev->product != 0x323b)
++		return;
++
++	guard(spinlock_irqsave)(&mt_cover_lock);
++	WRITE_ONCE(td->covered, mt_cover_switches != 0);
++	list_add_tail(&td->cover_node, &mt_cover_devices);
++}
++
++static void mt_remove_cover(struct mt_device *td)
++{
++	scoped_guard(spinlock_irqsave, &mt_cover_lock)
++		list_del_init(&td->cover_node);
++	disable_delayed_work_sync(&td->cover_work);
++}
++
+ static int mt_probe(struct hid_device *hdev, const struct hid_device_id *id)
+ {
+ 	int ret, i;
+@@ -2144,6 +2324,8 @@ static int mt_probe(struct hid_device *hdev, const struct hid_device_id *id)
+ 
+ 	INIT_LIST_HEAD(&td->applications);
+ 	INIT_LIST_HEAD(&td->reports);
++	INIT_LIST_HEAD(&td->cover_node);
++	INIT_DELAYED_WORK(&td->cover_work, mt_cover_work);
+ 
+ 	if (id->vendor == HID_ANY_ID && id->product == HID_ANY_ID)
+ 		td->serial_maybe = true;
+@@ -2203,7 +2385,8 @@ static int mt_probe(struct hid_device *hdev, const struct hid_device_id *id)
+ 		dev_warn(&hdev->dev, "Cannot allocate sysfs group for %s\n",
+ 				hdev->name);
+ 
+-	mt_set_modes(hdev, HID_LATENCY_NORMAL, TOUCHPAD_REPORT_ALL);
++	mt_add_cover(td);
++	mt_set_modes(hdev, HID_LATENCY_NORMAL, mt_surface_mode(td));
+ 
+ 	if (!td->is_haptic_touchpad)
+ 		devm_kfree(&hdev->dev, td->haptic);
+@@ -2220,27 +2403,31 @@ static int mt_suspend(struct hid_device *hdev, pm_message_t state)
+ 	    !hid_hw_may_wakeup(hdev))
+ 		mt_set_modes(hdev, HID_LATENCY_HIGH, TOUCHPAD_REPORT_NONE);
+ 	else
+-		mt_set_modes(hdev, HID_LATENCY_HIGH, TOUCHPAD_REPORT_ALL);
++		mt_set_modes(hdev, HID_LATENCY_HIGH, mt_surface_mode(td));
+ 
+ 	return 0;
+ }
+ 
+ static int mt_reset_resume(struct hid_device *hdev)
+ {
++	struct mt_device *td = hid_get_drvdata(hdev);
++
+ 	mt_release_contacts(hdev);
+-	mt_set_modes(hdev, HID_LATENCY_NORMAL, TOUCHPAD_REPORT_ALL);
++	mt_set_modes(hdev, HID_LATENCY_NORMAL, mt_surface_mode(td));
+ 	return 0;
+ }
+ 
+ static int mt_resume(struct hid_device *hdev)
+ {
++	struct mt_device *td = hid_get_drvdata(hdev);
++
+ 	/* Some Elan legacy devices require SET_IDLE to be set on resume.
+ 	 * It should be safe to send it to other devices too.
+ 	 * Tested on 3M, Stantum, Cypress, Zytronic, eGalax, and Elan panels. */
+ 
+ 	hid_hw_idle(hdev, 0, 0, HID_REQ_SET_IDLE);
+ 
+-	mt_set_modes(hdev, HID_LATENCY_NORMAL, TOUCHPAD_REPORT_ALL);
++	mt_set_modes(hdev, HID_LATENCY_NORMAL, mt_surface_mode(td));
+ 
+ 	return 0;
+ }
+@@ -2249,6 +2436,7 @@ static void mt_remove(struct hid_device *hdev)
+ {
+ 	struct mt_device *td = hid_get_drvdata(hdev);
+ 
++	mt_remove_cover(td);
+ 	timer_shutdown_sync(&td->release_timer);
+ 
+ 	sysfs_remove_group(&hdev->dev.kobj, &mt_attribute_group);
+@@ -2257,7 +2445,8 @@ static void mt_remove(struct hid_device *hdev)
+ 
+ static void mt_on_hid_hw_open(struct hid_device *hdev)
+ {
+-	mt_set_modes(hdev, HID_LATENCY_NORMAL, TOUCHPAD_REPORT_ALL);
++	mt_set_modes(hdev, HID_LATENCY_NORMAL,
++		     mt_surface_mode(hid_get_drvdata(hdev)));
+ }
+ 
+ static void mt_on_hid_hw_close(struct hid_device *hdev)
+@@ -2775,4 +2964,30 @@ static struct hid_driver mt_driver = {
+ 	.on_hid_hw_open = mt_on_hid_hw_open,
+ 	.on_hid_hw_close = mt_on_hid_hw_close,
+ };
+-module_hid_driver(mt_driver);
++
++static int __init mt_driver_init(void)
++{
++	int ret;
++
++	if (dmi_check_system(mt_cover_dmi_table)) {
++		ret = input_register_handler(&mt_cover_switch_handler);
++		if (ret)
++			return ret;
++		mt_cover_registered = true;
++	}
++
++	ret = hid_register_driver(&mt_driver);
++	if (ret && mt_cover_registered)
++		input_unregister_handler(&mt_cover_switch_handler);
++
++	return ret;
++}
++module_init(mt_driver_init);
++
++static void __exit mt_driver_exit(void)
++{
++	hid_unregister_driver(&mt_driver);
++	if (mt_cover_registered)
++		input_unregister_handler(&mt_cover_switch_handler);
++}
++module_exit(mt_driver_exit);
+-- 
+2.54.0

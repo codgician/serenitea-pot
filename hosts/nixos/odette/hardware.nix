@@ -78,11 +78,11 @@ in
         name = "cros-ec-typec-usb4-mode-entry";
         patch = ./kernel/cros-ec-typec-usb4-mode-entry.patch;
       }
-      # The touchpad misses lid/tablet state; force its firmware to
-      # recalibrate when either clears instead of reporting fingers as palms.
+      # The touchpad misses lid/tablet state; keep its surface off while the
+      # panel covers it so its firmware never adapts its baseline to the panel.
       {
-        name = "hid-multitouch-redrix-recalibrate";
-        patch = ./kernel/hid-multitouch-redrix-recalibrate.patch;
+        name = "hid-multitouch-redrix-surface";
+        patch = ./kernel/hid-multitouch-redrix-surface.patch;
       }
     ];
     zfs.package = pkgs.zfs_unstable;
