@@ -236,6 +236,9 @@ let
     ENABLE_WEBSOCKET_SUPPORT = "True";
     WEBSOCKET_MANAGER = "redis";
     WEBSOCKET_REDIS_URL = "unix://${config.services.redis.servers.open-webui.unixSocket}";
+    # Room channels call AsyncRedisManager._get_redis_module_and_error, gone since
+    # python-socketio 5.17; with it the pubsub thread spins and the server never binds.
+    WEBSOCKET_REDIS_ROOM_CHANNELS = "False";
     # Database
     DATABASE_URL = lib.mkIf (cfg.database == "postgresql") "postgresql:///${pgDbName}?host=${pgDbHost}";
     # Vector Database
