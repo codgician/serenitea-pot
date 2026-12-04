@@ -18,7 +18,7 @@
   expires = {
     "terraform.json" = "2027-02-04"; # ARM_CLIENT_SECRET
     "claude-code-oauth-token.sops" = "2027-08-05";
-    "github-access-token.sops" = "2026-12-25";
+    "github-access-token.sops" = "2027-03-05";
     "sasl-xoauth2.sops" = "2027-08-10";
   };
 }
