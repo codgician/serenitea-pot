@@ -39,8 +39,8 @@
     # (MLX5_CLS_ACT) out of the inbox mlx5 driver, so OVS hw-offload never
     # reaches the eSwitch. Listing MLX5_CLS_ACT fails the build if it drops
     # out again. MLX5_SF adds scalable functions.
-    kernelPackages = pkgs.unstable.linuxPackagesFor (
-      pkgs.unstable.linux_6_18.override {
+    kernelPackages = pkgs.linuxPackagesFor (
+      pkgs.linux_6_18.override {
         structuredExtraConfig = with lib.kernel; {
           NET_TC_SKB_EXT = yes;
           MLX5_CLS_ACT = yes;

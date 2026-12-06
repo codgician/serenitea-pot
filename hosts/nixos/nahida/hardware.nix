@@ -12,6 +12,6 @@
 
   # Keep this selection in sync with Paimon's hardware.nvidia.package.
   environment.systemPackages = [
-    pkgs.unstable.linuxPackages_6_18.nvidiaPackages.new_feature.bin
+    pkgs.linuxPackages_6_18.nvidiaPackages.new_feature.bin
   ];
 }
