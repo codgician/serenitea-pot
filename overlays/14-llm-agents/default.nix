@@ -19,6 +19,16 @@ final: _prev: {
         buildInputs = old.buildInputs ++ [ final.zstd ];
       });
     }
+    // final.lib.optionalAttrs (packages ? ovis && packages.ovis.version == "0.5.13") {
+      # Ovis imports these command scripts at startup, but the upstream Nix package omits them.
+      ovis = packages.ovis.override {
+        ovis-unwrapped = packages.ovis.unwrapped.overrideAttrs (old: {
+          postInstall = (old.postInstall or "") + ''
+            install -m644 integrations/cmd-chat.ts integrations/cmd-session.ts "$out/share/ovis/integrations/"
+          '';
+        });
+      };
+    }
     // final.lib.optionalAttrs codexNeedsOpenSSL {
       # Prefixed AWS-LC no longer provides openssl.pc for openssl-sys.
       codex = packages.codex.overrideAttrs (old: {

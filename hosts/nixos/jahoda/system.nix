@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   wallpaper =
     (pkgs.fetchurl {
@@ -264,6 +269,8 @@ in
         ipv4 = {
           method = "auto";
           route-metric = 100;
+          # The public Ovis relay must resolve even when the private tunnel is down.
+          dns-search = "~${config.home-manager.users.codgi.codgician.codgi.herdr.ovis.relayDomain}";
         };
 
         ipv6 = {
@@ -346,13 +353,19 @@ in
 
   zramSwap.enable = true;
 
-  # Disable auto-suspend: NVIDIA s2idle resume deadlocks the host.
+  # Disable sleep: NVIDIA s2idle resume deadlocks the host.
   services.logind.settings.Login = {
     IdleAction = "ignore";
     HandleSuspendKey = "ignore";
     HandleLidSwitch = "ignore";
     HandleLidSwitchExternalPower = "ignore";
     HandleLidSwitchDocked = "ignore";
+  };
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = false;
+    AllowHibernation = false;
+    AllowHybridSleep = false;
+    AllowSuspendThenHibernate = false;
   };
 
   # Increase inotify limits for IDEs (VS Code, JetBrains) over SMB
