@@ -41,7 +41,10 @@ in
       "z /var/lib/waydroid 0755 root root -"
     ];
 
-    environment.systemPackages = with pkgs.nur.repos.codgician; [ waydroid-script ];
+    environment.systemPackages = [
+      pkgs.waydroid-helper
+      pkgs.nur.repos.codgician.waydroid-script
+    ];
 
     codgician.system.impermanence.extraItems = [
       {
