@@ -111,6 +111,12 @@ in
         ];
       };
 
+      # Keep Print and add the Windows-style Shift+Super+S for the interactive screenshot UI.
+      "org/gnome/shell/keybindings".show-screenshot-ui = [
+        "Print"
+        "<Shift><Super>s"
+      ];
+
       # Window manager preferences
       "org/gnome/desktop/wm/preferences" = {
         button-layout = "appmenu:minimize,maximize,close";
