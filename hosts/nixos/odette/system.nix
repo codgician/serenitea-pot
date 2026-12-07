@@ -139,6 +139,9 @@ in
     # Match odette's ELAN haptic touchpad preference (no tap-to-click).
     dconf.settings."org/gnome/desktop/peripherals/touchpad".tap-to-click = lib.mkForce false;
 
+    # The pen button emits F14 (hardware.nix), which XKB maps to XF86Launch5.
+    dconf.settings."org/gnome/shell/keybindings".show-screenshot-ui = [ "XF86Launch5" ];
+
     home.stateVersion = "26.05";
     home.packages = with pkgs; [
       yubikey-manager
