@@ -50,7 +50,8 @@ in
       example = "euthymia.${lib.codgician.zone}";
       description = ''
         Domain serving a self-hosted Ovis relay and app (see `codgician.services.ovis-relay`).
-        When set, Ovis uses only this relay, and its pairing links open this app instead of app.ovis.sh.
+        When set, Ovis uses only this relay and no account service, and its pairing links open
+        this app instead of app.ovis.sh.
         When null, Ovis uses its public relay.
       '';
     };
@@ -102,6 +103,8 @@ in
           ++ lib.optionals (cfg.ovis.relayDomain != null) [
             "OVIS_RELAY_URL=wss://${cfg.ovis.relayDomain}"
             "OVIS_RELAY_APP_URL=https://${cfg.ovis.relayDomain}"
+            # The self-hosted app has no sign-in; without an account the relay tab shows its QR and typed code.
+            "OVIS_ACCOUNT_SERVICE_URL=off"
           ];
           Restart = "on-failure";
           RestartSec = "5s";

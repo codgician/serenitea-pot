@@ -8,6 +8,7 @@ let
   serviceName = "ovis-relay";
   cfg = config.codgician.services.${serviceName};
   types = lib.types;
+  domain = "euthymia.${lib.codgician.zone}";
 
   ovis = cfg.package;
 
@@ -21,12 +22,15 @@ let
   '';
 
   # The hosted app (`build:shell`), built from the same Ovis release the PCs run, with
-  # nginx header snippets derived from the same sources as upstream's `_headers`.
+  # nginx header snippets derived from the same sources as upstream's `_headers`, except
+  # that it may connect to this host only, never to Ovis' own relays or services.
   shell = ovis.overrideAttrs (old: {
     pname = "ovis-shell";
     # Sign-in only works on app.ovis.sh, so the self-hosted app offers none.
     env = (old.env or { }) // {
       OVIS_ACCOUNT_SERVICE_URL = "off";
+      # Typed pairing codes are looked up on this relay instead of relay.ovis.sh.
+      OVIS_RELAY_URL = "wss://${domain}";
     };
 
     buildPhase = ''
@@ -36,13 +40,15 @@ let
       import { mkdirSync, writeFileSync } from "node:fs";
       import { IMMUTABLE_CACHE, REVALIDATE, shellContentSecurityPolicy } from "./server/static.ts";
       import { pagePolicy } from "./server/file-view.ts";
-      import { REGIONAL_APPS } from "./shared/relay-regions.ts";
       const header = (name: string, value: string) => {
         if (value.includes('"')) throw new Error(`unexpected quote in ''${name}`);
         return `add_header ''${name} "''${value}" always;\n`;
       };
       mkdirSync("nginx", { recursive: true });
-      writeFileSync("nginx/csp-shell.conf", header("Content-Security-Policy", shellContentSecurityPolicy(Object.values(REGIONAL_APPS))));
+      const connect = "connect-src 'self' wss://${domain}";
+      const shellPolicy = shellContentSecurityPolicy().split("; ").map((directive) => directive.startsWith("connect-src ") ? connect : directive).join("; ");
+      if (!shellPolicy.includes(connect)) throw new Error("the shell policy has no connect-src");
+      writeFileSync("nginx/csp-shell.conf", header("Content-Security-Policy", shellPolicy));
       writeFileSync("nginx/csp-render.conf", header("Content-Security-Policy", pagePolicy(null)));
       writeFileSync("nginx/cache-immutable.conf", header("Cache-Control", IMMUTABLE_CACHE));
       writeFileSync("nginx/cache-revalidate.conf", header("Cache-Control", REVALIDATE));
@@ -59,6 +65,8 @@ let
       cp -r nginx $out/share/ovis-shell-nginx
       runHook postInstall
     '';
+    # The package's postInstall targets the server's layout, which the shell does not have.
+    postInstall = "";
 
     dontFixup = true;
   });
@@ -105,7 +113,7 @@ in
 
   config = lib.mkMerge [
     {
-      codgician.services.nginx.reverseProxies.ovis-relay.domains = [ "euthymia.${lib.codgician.zone}" ];
+      codgician.services.nginx.reverseProxies.ovis-relay.domains = [ domain ];
     }
 
     (lib.mkIf cfg.enable {
