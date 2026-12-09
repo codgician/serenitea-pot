@@ -44,7 +44,7 @@
       "intel_iommu=on"
       "hugepagesz=1G"
       "default_hugepagesz=1G"
-      "hugepages=24"
+      "hugepages=16"
     ];
 
     extraModulePackages = with config.boot.kernelPackages; [ kvmfr ];
