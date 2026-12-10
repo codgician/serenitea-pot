@@ -68,6 +68,12 @@ let
       model_alias_map = routing.aliasMap;
       request_timeout = requestTimeout;
       stream = true;
+      custom_provider_map = [
+        {
+          provider = "google-ai-plan";
+          custom_handler = "google_ai_plan_provider.handler";
+        }
+      ];
     };
     router_settings = {
       # Keep aliases discoverable in /v1/models.
@@ -106,6 +112,8 @@ let
     "CHATGPT_TOKEN_DIR" = "${tokenDir}/chatgpt";
     "XAI_OAUTH_TOKEN_DIR" = "${tokenDir}/xai";
     "REDIS_URL" = "unix://${redisSocketPath}";
+    GOOGLE_AI_PLAN_TOKEN_DIR = "${tokenDir}/google-ai-plan";
+    GOOGLE_AI_PLAN_USER_AGENT = "openclaw/${pkgs.llm-agents.openclaw.version}";
   }
   // lib.optionalAttrs cfg.adminUi.enable {
     PGHOST = cfg.adminUi.dbHost; # Hack for prisma to connect postgres with unix socket
@@ -236,6 +244,8 @@ in
           "litellm-ui-password"
           "azure-akasha-api-key"
           "gemini-api-key"
+          "google-ai-plan-oauth-client-id"
+          "google-ai-plan-oauth-client-secret"
           "deepseek-api-key"
           "nvidia-nim-api-key"
           "vllm-api-key"
@@ -250,6 +260,8 @@ in
           UI_PASSWORD=${config.sops.placeholder."litellm-ui-password"}
           AZURE_AKASHA_API_KEY=${config.sops.placeholder."azure-akasha-api-key"}
           GEMINI_API_KEY=${config.sops.placeholder."gemini-api-key"}
+          GOOGLE_AI_PLAN_OAUTH_CLIENT_ID=${config.sops.placeholder."google-ai-plan-oauth-client-id"}
+          GOOGLE_AI_PLAN_OAUTH_CLIENT_SECRET=${config.sops.placeholder."google-ai-plan-oauth-client-secret"}
           DEEPSEEK_API_KEY=${config.sops.placeholder."deepseek-api-key"}
           NVIDIA_NIM_API_KEY=${config.sops.placeholder."nvidia-nim-api-key"}
           HOSTED_VLLM_API_KEY=${config.sops.placeholder."vllm-api-key"}
@@ -332,6 +344,7 @@ in
         volumes = [
           "${(pkgs.formats.yaml { }).generate "config.yaml" settings}:/config.yaml:ro"
           "${hooksDir}/claude_oauth_hook.py:/claude_oauth_hook.py:ro"
+          "${hooksDir}/google_ai_plan_provider.py:/google_ai_plan_provider.py:ro"
           "${cfg.stateDir}:/config"
           "/run/redis-${serviceName}:/run/redis-${serviceName}:ro"
         ]
