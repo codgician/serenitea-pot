@@ -288,7 +288,7 @@ in
           autoconnect = true;
         };
 
-        ethernet.cloned-mac-address = "b0:7b:25:23:66:63";
+        ethernet.cloned-mac-address = "b2:7b:25:23:66:62";
 
         macvlan = {
           parent = "eno1";
