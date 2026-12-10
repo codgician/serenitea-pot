@@ -558,7 +558,7 @@
     },
     "maxInputTokens": 922000,
     "maxOutputTokens": 128000,
-    "mode": "chat",
+    "mode": "responses",
     "reasoningEfforts": [
       "low",
       "medium",
@@ -567,7 +567,6 @@
       "max"
     ],
     "supportedEndpoints": [
-      "/v1/chat/completions",
       "/v1/responses"
     ],
     "supports": [
@@ -588,7 +587,7 @@
     },
     "maxInputTokens": 922000,
     "maxOutputTokens": 128000,
-    "mode": "chat",
+    "mode": "responses",
     "reasoningEfforts": [
       "low",
       "medium",
@@ -597,7 +596,6 @@
       "max"
     ],
     "supportedEndpoints": [
-      "/v1/chat/completions",
       "/v1/responses"
     ],
     "supports": [
