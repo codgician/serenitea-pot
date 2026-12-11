@@ -77,7 +77,6 @@ let
           ]
           ++ lib.optionals (system == "x86_64-linux") [
             "docling-serve"
-            "microsoft-identity-broker"
             "unstable.splayer-next"
           ]
         )
