@@ -1,4 +1,68 @@
 {
+  "gemini-4-carbon": {
+    "contextWindow": 1000000,
+    "cost": {
+      "cacheRead": 0.2,
+      "cacheWrite": 0,
+      "input": 4,
+      "output": 20,
+      "tiers": [
+        {
+          "cacheRead": 0.2,
+          "cacheWrite": 0,
+          "input": 4,
+          "inputTokensAbove": 200000,
+          "output": 20
+        }
+      ]
+    },
+    "maxInputTokens": 936000,
+    "maxOutputTokens": 64000,
+    "mode": "chat",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "supportedEndpoints": [
+      "/v1/chat/completions",
+      "/v1/interactions"
+    ],
+    "supports": [
+      "toolCalls",
+      "parallelToolCalls",
+      "vision",
+      "reasoning"
+    ]
+  },
+  "gemini-4-hydrogen": {
+    "contextWindow": 1048576,
+    "cost": {
+      "cacheRead": 0.07,
+      "cacheWrite": 0,
+      "input": 1.5,
+      "output": 7.5
+    },
+    "maxInputTokens": 983040,
+    "maxOutputTokens": 65536,
+    "mode": "chat",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "supportedEndpoints": [
+      "/v1/chat/completions",
+      "/v1/interactions"
+    ],
+    "supports": [
+      "toolCalls",
+      "parallelToolCalls",
+      "vision",
+      "reasoning"
+    ]
+  },
   "gemini-4-neon": {
     "contextWindow": 1048576,
     "cost": {
@@ -479,43 +543,6 @@
     ],
     "supports": [
       "toolCalls",
-      "structuredOutputs",
-      "vision",
-      "reasoning"
-    ]
-  },
-  "grok-4.6": {
-    "contextWindow": 500000,
-    "cost": {
-      "cacheRead": 0.5,
-      "cacheWrite": 0,
-      "input": 2,
-      "output": 6,
-      "tiers": [
-        {
-          "cacheRead": 1,
-          "cacheWrite": 0,
-          "input": 4,
-          "inputTokensAbove": 200000,
-          "output": 12
-        }
-      ]
-    },
-    "maxInputTokens": 372000,
-    "maxOutputTokens": 128000,
-    "mode": "responses",
-    "reasoningEfforts": [
-      "low",
-      "medium",
-      "high",
-      "xhigh"
-    ],
-    "supportedEndpoints": [
-      "/v1/responses"
-    ],
-    "supports": [
-      "toolCalls",
-      "parallelToolCalls",
       "structuredOutputs",
       "vision",
       "reasoning"
