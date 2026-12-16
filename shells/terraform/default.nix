@@ -36,7 +36,7 @@ pkgs.mkShell {
     cp ${tfConfig} config.tf.json || exit
 
     exec ${lib.getExe pkgs.sops} exec-env ${
-      toString (lib.codgician.secretsDir + "/files/terraform.json")
+      lib.codgician.secretsDir + "/files/terraform.json"
     } -- ${terraformShell}
   '';
 }

@@ -136,6 +136,38 @@
       };
     };
 
+    "gpt-image-2.6-flare" = {
+      registry = {
+        mode = "image_generation";
+        apiVersion = "2025-04-01-preview";
+      };
+      model = {
+        format = "OpenAI";
+        name = "gpt-image-2.6-flare";
+        version = "2026-11-04";
+      };
+      sku = {
+        name = "GlobalStandard";
+        capacity = 2;
+      };
+    };
+
+    "gpt-image-2.6-sunburst" = {
+      registry = {
+        mode = "image_generation";
+        apiVersion = "2025-04-01-preview";
+      };
+      model = {
+        format = "OpenAI";
+        name = "gpt-image-2.6-sunburst";
+        version = "2026-11-04";
+      };
+      sku = {
+        name = "GlobalStandard";
+        capacity = 2;
+      };
+    };
+
     "decision-1.1" = {
       model = {
         format = "Microsoft";
