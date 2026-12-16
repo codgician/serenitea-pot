@@ -1,4 +1,42 @@
 {
+  "avocet": {
+    "contextWindow": 1050000,
+    "cost": {
+      "cacheRead": 0.05,
+      "cacheWrite": 0,
+      "input": 1,
+      "output": 5,
+      "tiers": [
+        {
+          "cacheRead": 0.05,
+          "cacheWrite": 0,
+          "input": 1,
+          "inputTokensAbove": 300000,
+          "output": 5
+        }
+      ]
+    },
+    "maxInputTokens": 922000,
+    "maxOutputTokens": 128000,
+    "mode": "responses",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "supportedEndpoints": [
+      "/v1/responses"
+    ],
+    "supports": [
+      "toolCalls",
+      "parallelToolCalls",
+      "structuredOutputs",
+      "vision",
+      "reasoning"
+    ]
+  },
   "gemini-4-carbon": {
     "contextWindow": 1000000,
     "cost": {
