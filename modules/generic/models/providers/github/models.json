@@ -1,42 +1,4 @@
 {
-  "avocet": {
-    "contextWindow": 1050000,
-    "cost": {
-      "cacheRead": 0.05,
-      "cacheWrite": 0,
-      "input": 1,
-      "output": 5,
-      "tiers": [
-        {
-          "cacheRead": 0.05,
-          "cacheWrite": 0,
-          "input": 1,
-          "inputTokensAbove": 300000,
-          "output": 5
-        }
-      ]
-    },
-    "maxInputTokens": 922000,
-    "maxOutputTokens": 128000,
-    "mode": "responses",
-    "reasoningEfforts": [
-      "low",
-      "medium",
-      "high",
-      "xhigh",
-      "max"
-    ],
-    "supportedEndpoints": [
-      "/v1/responses"
-    ],
-    "supports": [
-      "toolCalls",
-      "parallelToolCalls",
-      "structuredOutputs",
-      "vision",
-      "reasoning"
-    ]
-  },
   "gemini-4-neon": {
     "contextWindow": 1048576,
     "cost": {
@@ -559,33 +521,6 @@
       "reasoning"
     ]
   },
-  "mai-code-1.1-flash": {
-    "contextWindow": 256000,
-    "cost": {
-      "cacheRead": 0.02,
-      "cacheWrite": 0.25,
-      "input": 0.2,
-      "output": 1.2
-    },
-    "maxInputTokens": 128000,
-    "maxOutputTokens": 128000,
-    "mode": "responses",
-    "reasoningEfforts": [
-      "low",
-      "medium",
-      "high"
-    ],
-    "supportedEndpoints": [
-      "/v1/responses"
-    ],
-    "supports": [
-      "toolCalls",
-      "parallelToolCalls",
-      "structuredOutputs",
-      "vision",
-      "reasoning"
-    ]
-  },
   "mai-code-2": {
     "contextWindow": 1050000,
     "cost": {
@@ -622,6 +557,44 @@
       "cacheWrite": 0,
       "input": 0.1,
       "output": 0.5
+    },
+    "maxInputTokens": 922000,
+    "maxOutputTokens": 128000,
+    "mode": "responses",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "supportedEndpoints": [
+      "/v1/responses"
+    ],
+    "supports": [
+      "toolCalls",
+      "parallelToolCalls",
+      "structuredOutputs",
+      "vision",
+      "reasoning"
+    ]
+  },
+  "mai-code-2.1": {
+    "contextWindow": 1050000,
+    "cost": {
+      "cacheRead": 0.05,
+      "cacheWrite": 0,
+      "input": 1,
+      "output": 5,
+      "tiers": [
+        {
+          "cacheRead": 0.05,
+          "cacheWrite": 0,
+          "input": 1,
+          "inputTokensAbove": 300000,
+          "output": 5
+        }
+      ]
     },
     "maxInputTokens": 922000,
     "maxOutputTokens": 128000,

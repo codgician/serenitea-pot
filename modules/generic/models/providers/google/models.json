@@ -261,6 +261,24 @@
       "reasoning"
     ]
   },
+  "gemini-4-helium": {
+    "contextWindow": 1048576,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "mode": "chat",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "supports": [
+      "toolCalls",
+      "parallelToolCalls",
+      "structuredOutputs",
+      "vision",
+      "reasoning"
+    ]
+  },
   "gemini-4-hydrogen": {
     "contextWindow": 1048576,
     "maxInputTokens": 1048576,
@@ -280,6 +298,24 @@
     ]
   },
   "gemini-4-neon": {
+    "contextWindow": 1048576,
+    "maxInputTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "mode": "chat",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "supports": [
+      "toolCalls",
+      "parallelToolCalls",
+      "structuredOutputs",
+      "vision",
+      "reasoning"
+    ]
+  },
+  "gemini-helium": {
     "contextWindow": 1048576,
     "maxInputTokens": 1048576,
     "maxOutputTokens": 65536,
