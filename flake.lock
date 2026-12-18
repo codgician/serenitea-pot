@@ -229,11 +229,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797518405,
-        "narHash": "sha256-kjZj5JOFEnc67Oy5ye/klPARbJYxhmOzHJe6JjpFECU=",
+        "lastModified": 1797608324,
+        "narHash": "sha256-2EtX1KdVlX7Krv/qC8fTwEsu8IChD3Y/X+KxbZokVH4=",
         "owner": "GunduLabs",
         "repo": "gaze",
-        "rev": "4dfd408cccd91872fa0a224408ed9ec1a28ec233",
+        "rev": "e9ba2717f8463f8da24cca302d195df2274523a6",
         "type": "github"
       },
       "original": {
@@ -289,11 +289,11 @@
         "nixpkgs": []
       },
       "locked": {
-        "lastModified": 1792739756,
-        "narHash": "sha256-s0TeXWG5Ci75Y/Hzon0Z7NrN/fG773Rc54/z6oPFszQ=",
+        "lastModified": 1797613556,
+        "narHash": "sha256-lKaNbpmwVoKm6Red1AC3L2KWmRzlu0KhtDoz3nF4Xxk=",
         "owner": "nix-community",
         "repo": "impermanence",
-        "rev": "fa627f4c8b8e92f58f58a73d99ee4e1304e64eb2",
+        "rev": "2d2055b71d42671d37737ca52deb45851d4ed51b",
         "type": "github"
       },
       "original": {
@@ -352,11 +352,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1797499250,
-        "narHash": "sha256-Ok2HCXOsiHl3UUceh8AZQFVYEk6N9x+XtvEjAAg00S4=",
+        "lastModified": 1797597011,
+        "narHash": "sha256-4sg7DfKQmSZuhx3QFCCiKb2En+0GtFQ7ZxTDH7EtRN8=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "9a7d0a883d1da85d420eb58839fba7b857b213c7",
+        "rev": "42cab1c1feb37d6cb2d29e65a0d8fc0138753202",
         "type": "github"
       },
       "original": {
@@ -395,11 +395,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797484970,
-        "narHash": "sha256-eknFKi6LqWDaq52TxazK0S2f/YpR4WhgwlwjM47gI1A=",
+        "lastModified": 1797569754,
+        "narHash": "sha256-9/XDOwmtAn/OjVTN6x48ntMMOLp/W0ICeB+pcxXTWyg=",
         "owner": "nix-community",
         "repo": "nix-vscode-extensions",
-        "rev": "736221d5941a233b0e7b7490846b73a6fd57df41",
+        "rev": "d18274138e145607fb6e1a577fa9b811ad4621ca",
         "type": "github"
       },
       "original": {
@@ -433,11 +433,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797519406,
-        "narHash": "sha256-L0YfxUDBdMiMiwbNkriQnwIbqGy5YPIiAhqIkBKF9h8=",
+        "lastModified": 1797601998,
+        "narHash": "sha256-19Z28IV4G9U8mRouGnzaU4X8I8PSYKfYX9inLeBdKXg=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "244f9b0dc61a2c6f0b51797045bbe860f5b50e2b",
+        "rev": "d0b51efb684edd5ace2ae3fa984d97196e9affdd",
         "type": "github"
       },
       "original": {
@@ -495,11 +495,11 @@
     },
     "nixpkgs-master": {
       "locked": {
-        "lastModified": 1797539392,
-        "narHash": "sha256-ze9HcxMtNsUN/53/pmlsyzddAfJE6ZIKXCytQqpLXEY=",
+        "lastModified": 1797626823,
+        "narHash": "sha256-7b54EPm5ozetuV33hGXpehP3aAEv78IJvqroLHWoofM=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "bf739b22bcdea90da7c80cbff4fbdf1ebb53c26c",
+        "rev": "37263c378cb7914a9176fc48ca621c60f53b2ffc",
         "type": "github"
       },
       "original": {
@@ -579,11 +579,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1797479851,
-        "narHash": "sha256-WxQqawv1izGMi0lyIfLq/+siSynPmP8s6yaB5VqXN44=",
+        "lastModified": 1797625578,
+        "narHash": "sha256-/Yts4ZlayWCNU8KIWoQDfPdV4Rc9jkjRz0xK5TA/rjo=",
         "owner": "noctalia-dev",
         "repo": "noctalia",
-        "rev": "eb5fdb2fbfef43e19ff10a534484e714e583844b",
+        "rev": "08398deff1dc21254d865dd6170a7334d76971a0",
         "type": "github"
       },
       "original": {
@@ -837,11 +837,11 @@
         "systems": "systems_3"
       },
       "locked": {
-        "lastModified": 1794690605,
-        "narHash": "sha256-EGpG3et0sMZEVYBV5fsH3zHp40mjPm6xxsTUOhxJKbc=",
+        "lastModified": 1797594236,
+        "narHash": "sha256-8ge8vuiBfhrVeDqZc/9/xkd0wsiEsyDG8x1VC6vDYIk=",
         "owner": "terranix",
         "repo": "terranix",
-        "rev": "163b78792792fcdf24571856028997d0dd5b2e9a",
+        "rev": "a340efdd98c6a906d8b172e5abb6fc2398eb64bf",
         "type": "github"
       },
       "original": {
