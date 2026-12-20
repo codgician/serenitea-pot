@@ -29,7 +29,7 @@
     };
 
     kernelModules = [ "kvm-intel" ];
-    kernelPackages = pkgs.linuxPackages_6_18;
+    kernelPackages = pkgs.linuxPackages_7_3;
     zfs.package = pkgs.zfs_2_4;
 
     plymouth = {

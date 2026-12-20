@@ -41,7 +41,7 @@
     # reaches the eSwitch. Listing MLX5_CLS_ACT fails the build if it drops
     # out again. MLX5_SF adds scalable functions.
     kernelPackages = pkgs.linuxPackagesFor (
-      pkgs.linux_6_18.override {
+      pkgs.linux_7_3.override {
         structuredExtraConfig = with lib.kernel; {
           NET_TC_SKB_EXT = yes;
           MLX5_CLS_ACT = yes;

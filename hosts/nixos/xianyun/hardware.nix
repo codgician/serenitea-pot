@@ -18,7 +18,7 @@ in
       "sr_mod"
     ];
 
-    kernelPackages = pkgs.linuxPackages_6_18;
+    kernelPackages = pkgs.linuxPackages_7_3;
     zfs.package = pkgs.zfs_2_4;
 
     # The default /dev/disk/by-id is empty in Tencent CVM

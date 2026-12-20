@@ -12,7 +12,7 @@
       "vfat"
       "zfs"
     ];
-    kernelPackages = pkgs.linuxPackages_6_18;
+    kernelPackages = pkgs.linuxPackages_7_3;
     zfs.package = pkgs.zfs_2_4;
     kernelParams = [ "video=Virtual-1:3024x1890@120" ];
   };
