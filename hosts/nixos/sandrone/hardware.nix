@@ -37,8 +37,8 @@
       # `linlondp` can allocate fbdev framebuffers
       "cma=512M"
     ];
-    kernelPackages = pkgs.linuxPackages_6_18;
-    kernelPatches = import ./kernel { inherit inputs lib pkgs; };
+    kernelPackages = pkgs.linuxPackages_7_3;
+    kernelPatches = import ./kernel { inherit inputs lib; };
     extraModulePackages = with config.boot.kernelPackages; [
       cix-vpu-driver
       cix-npu-driver

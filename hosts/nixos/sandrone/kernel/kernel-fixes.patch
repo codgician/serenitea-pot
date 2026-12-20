@@ -1,9 +1,9 @@
 From: serenitea-pot <noreply@localhost>
-Subject: [PATCH] cix: fix modular kernel build
+Subject: [PATCH] cix: fix linlon-dp include paths
 
-Fix three defects in the CIX patchset that prevent the configured kernel from
-building: Linlon constructs invalid duplicated include paths, and the modular
-Sky1 pinctrl base and Sky1 AUDSS clock driver call unexported helpers.
+Kbuild's $(src) already starts with the source tree, so Linlon's
+$(srctree)/$(src) include paths name a nonexistent directory in O= builds
+and its headers under include/ are not found.
 
 ---
 diff --git a/drivers/gpu/drm/cix/linlon-dp/Makefile b/drivers/gpu/drm/cix/linlon-dp/Makefile
@@ -20,26 +20,3 @@ diff --git a/drivers/gpu/drm/cix/linlon-dp/Makefile b/drivers/gpu/drm/cix/linlon
  
  linlon-dp-y := \
      linlondp_drv.o \
-diff --git a/drivers/pinctrl/pinctrl-acpi.c b/drivers/pinctrl/pinctrl-acpi.c
---- a/drivers/pinctrl/pinctrl-acpi.c
-+++ b/drivers/pinctrl/pinctrl-acpi.c
-@@ -8,5 +8,6 @@
- #include "linux/property.h"
- #include <linux/acpi.h>
-+#include <linux/export.h>
- #include <linux/errno.h>
- #include <linux/gpio/consumer.h>
- #include <linux/gpio/driver.h>
-@@ -771,3 +772,4 @@ int pinctrl_acpi_get_pin_groups(struct acpi_device *adev,
- 
- 	return 0;
- }
-+EXPORT_SYMBOL_GPL(pinctrl_acpi_get_pin_groups);
-diff --git a/drivers/clk/clk-composite.c b/drivers/clk/clk-composite.c
---- a/drivers/clk/clk-composite.c
-+++ b/drivers/clk/clk-composite.c
-@@ -490,3 +490,4 @@
- 						rate_hw, rate_ops, gate_hw,
- 						gate_ops, flags);
- }
-+EXPORT_SYMBOL_GPL(devm_clk_hw_register_composite_pdata);

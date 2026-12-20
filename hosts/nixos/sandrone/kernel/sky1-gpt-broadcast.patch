@@ -1,0 +1,213 @@
+From: serenitea-pot <noreply@localhost>
+Subject: [PATCH] clocksource: sky1-gpt: never strand the broadcast event
+
+The GPT is the tick-broadcast device for Sky1's timer-stopping idle
+states. Its 64-bit comparator matches on equality only, yet it registered
+a one-tick minimum delta, far shorter than the MMIO sequence that writes
+COMP, and accepted a write whose deadline the counter already equalled.
+A missed deadline arms nothing: CPUs in the broadcast force mask poll for
+an interrupt that never comes, RCU stalls and the machine locks up. Since
+7.3 the core also keeps waiting for an earlier forced event after a
+failed write, which that write has already replaced.
+
+Accept a write only if the counter, read back after it, still trails the
+deadline by a slack of four times the measured programming time (at least
+HPET's 128 cycles), and otherwise push the deadline out and write again,
+so a deadline that can still fire is always armed; register 1.5 times the
+slack as the minimum delta.
+
+Also make the driver safe to probe late and impossible to unbind: drop
+__init from the helpers probe calls, defer on missing clocks, request the
+interrupt before registering the clockevent, and build it in with bind
+attributes suppressed, since the tick core keeps using the device.
+
+---
+diff --git a/drivers/clocksource/Kconfig b/drivers/clocksource/Kconfig
+--- a/drivers/clocksource/Kconfig
++++ b/drivers/clocksource/Kconfig
+@@ -153,7 +153,7 @@ config REALTEK_OTTO_TIMER
+ 	  such as RTL9301, RTL9302 or RTL9303.
+ 
+ config SKY1_GPT_TIMER
+-	tristate "CIX Sky1 GPT timer driver"
++	bool "CIX Sky1 GPT timer driver"
+ 	depends on HAS_IOMEM
+ 	depends on (ARCH_CIX || COMPILE_TEST)
+ 	select CLKSRC_MMIO
+diff --git a/drivers/clocksource/timer-sky1-gpt.c b/drivers/clocksource/timer-sky1-gpt.c
+--- a/drivers/clocksource/timer-sky1-gpt.c
++++ b/drivers/clocksource/timer-sky1-gpt.c
+@@ -62,9 +62,20 @@
+ /* OFFSET between odd timer and even timer*/
+ #define TIMER_OFFSET  0x1000
+ 
++/*
++ * COMP only matches on equality, so a deadline the counter passes before the
++ * write lands never fires. Accept a write only if the counter, read back after
++ * it, still trails it by this much: four times the slowest programming
++ * sequence measured on Orion O6 (~7 us), and no less than HPET's 128 cycles.
++ */
++#define SKY1_GPT_MIN_SLACK_NS		30000
++#define SKY1_GPT_MIN_SLACK_CYCLES	128
++#define SKY1_GPT_PROGRAM_TRIES		8
++
+ struct sky1_timer {
+ 	void __iomem *base;
+ 	int irq;
++	u32 min_slack;
+ 	struct clock_event_device ced;
+ 	struct clk *pclk, *tclk;
+ 	struct reset_control *func_reset;
+@@ -165,7 +176,7 @@ static struct clocksource clocksource_gpt = {
+ 	.flags	= CLOCK_SOURCE_IS_CONTINUOUS,
+ };
+ 
+-static int __init sky1_clocksource_init(struct sky1_timer *sky1tm)
++static int sky1_clocksource_init(struct sky1_timer *sky1tm)
+ {
+ 	unsigned int c = clk_get_rate(sky1tm->tclk);
+ 	void __iomem *reg = sky1tm->base + FREE_CNT;
+@@ -189,16 +200,28 @@ static int __init sky1_clocksource_init(struct sky1_timer *sky1tm)
+ static int sky1_set_next_event(unsigned long evt, struct clock_event_device *ced)
+ {
+ 	struct sky1_timer *sky1tm = to_sky1_timer(ced);
+-	u64 tcn;
++	u64 delta = evt;
++	int i;
+ 
+-	tcn = _sky1_gt_counter_read();
+-	tcn = tcn + evt;
++	/*
++	 * Every write replaces the armed deadline, and after a failed write the
++	 * core may keep waiting for an earlier forced event it no longer has.
++	 * Never leave a deadline that cannot fire: push it out until one holds.
++	 */
++	for (i = 0; i < SKY1_GPT_PROGRAM_TRIES; i++) {
++		u64 tcn = _sky1_gt_counter_read() + delta;
+ 
+-	/* Set event time into far-far future */
+-	writel_relaxed(tcn >> 32, sky1tm->base + COMP + TIMER_OFFSET);
+-	writel_relaxed((u32)tcn, sky1tm->base + COMP);
++		writel_relaxed(tcn >> 32, sky1tm->base + COMP + TIMER_OFFSET);
++		writel_relaxed((u32)tcn, sky1tm->base + COMP);
++
++		if ((s64)(tcn - _sky1_gt_counter_read()) >= sky1tm->min_slack)
++			return 0;
+ 
+-	return tcn < _sky1_gt_counter_read()  ? -ETIME : 0;
++		ced->retries++;
++		delta = 2 * max_t(u64, delta, sky1tm->min_slack);
++	}
++
++	return -ETIME;
+ }
+ 
+ static int sky1_shutdown(struct clock_event_device *ced)
+@@ -279,9 +302,11 @@ static irqreturn_t sky1_timer_interrupt(int irq, void *dev_id)
+ 	return IRQ_HANDLED;
+ }
+ 
+-static int __init sky1_clockevent_init(struct sky1_timer *sky1tm)
++static int sky1_clockevent_init(struct sky1_timer *sky1tm)
+ {
+ 	struct clock_event_device *ced = &sky1tm->ced;
++	unsigned long rate = clk_get_rate(sky1tm->tclk);
++	int ret;
+ 
+ 	ced->name = TIMER_NAME;
+ 	ced->features = CLOCK_EVT_FEAT_ONESHOT | CLOCK_EVT_FEAT_DYNIRQ;
+@@ -293,10 +318,22 @@ static int __init sky1_clockevent_init(struct sky1_timer *sky1tm)
+ 	ced->rating = 200;
+ 	ced->cpumask = cpu_possible_mask;
+ 	ced->irq = sky1tm->irq;
+-	clockevents_config_and_register(ced, clk_get_rate(sky1tm->tclk), 1, UINT_MAX);
+ 
+-	return request_irq(sky1tm->irq, sky1_timer_interrupt,
+-			   IRQF_TIMER, TIMER_NAME, ced);
++	sky1tm->min_slack = max_t(u32, SKY1_GPT_MIN_SLACK_CYCLES,
++				  DIV_ROUND_UP_ULL((u64)rate * SKY1_GPT_MIN_SLACK_NS,
++						   NSEC_PER_SEC));
++
++	/* Nothing may fire before the core installs an event handler. */
++	sky1_shutdown(ced);
++	ret = request_irq(sky1tm->irq, sky1_timer_interrupt,
++			  IRQF_TIMER, TIMER_NAME, ced);
++	if (ret)
++		return ret;
++
++	/* 1.5 slack leaves half a slack for the programming sequence itself. */
++	clockevents_config_and_register(ced, rate, sky1tm->min_slack * 3 / 2,
++					UINT_MAX);
++	return 0;
+ }
+ 
+ static int sky1_timer_probe(struct platform_device *pdev)
+@@ -322,23 +359,18 @@ static int sky1_timer_probe(struct platform_device *pdev)
+ 	if (sky1tm->irq <= 0)
+ 		return -EINVAL;
+ 
+-	sky1tm->pclk = devm_clk_get(&pdev->dev, "fch_timer_apb_clk");
++	sky1tm->pclk = devm_clk_get_enabled(&pdev->dev, "fch_timer_apb_clk");
+ 	if (IS_ERR(sky1tm->pclk))
+-		return -EINVAL;
++		return PTR_ERR(sky1tm->pclk);
+ 
+-	sky1tm->tclk = devm_clk_get(&pdev->dev, "fch_timer_func_clk");
++	sky1tm->tclk = devm_clk_get_enabled(&pdev->dev, "fch_timer_func_clk");
+ 	if (IS_ERR(sky1tm->tclk))
+-		return -EINVAL;
+-
+-	clk_prepare_enable(sky1tm->pclk);
+-	clk_prepare_enable(sky1tm->tclk);
++		return PTR_ERR(sky1tm->tclk);
+ 
+ 	sky1tm->func_reset = devm_reset_control_get_optional_shared(&pdev->dev, "func_reset");
+-	if (IS_ERR(sky1tm->func_reset)) {
+-		dev_err(&pdev->dev, "[%s:%d]get reset error\n", __func__, __LINE__);
+-		ret = PTR_ERR(sky1tm->func_reset);
+-		goto err_clk_dis;
+-	}
++	if (IS_ERR(sky1tm->func_reset))
++		return dev_err_probe(&pdev->dev, PTR_ERR(sky1tm->func_reset),
++				     "get reset error\n");
+ 
+ 	sky1_gpt_setup_tctl(sky1tm);
+ 
+@@ -349,18 +381,17 @@ static int sky1_timer_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	sky1_clockevent_init(sky1tm);
++	ret = sky1_clockevent_init(sky1tm);
++	if (ret) {
++		clocksource_unregister(&clocksource_gpt);
++		return ret;
++	}
+ 
+ 	initialized = 1;
+ 
+ 	dev_info(&pdev->dev, "sky1 gpt timer init done\n");
+ 
+ 	return 0;
+-
+-err_clk_dis:
+-	clk_disable_unprepare(sky1tm->pclk);
+-	clk_disable_unprepare(sky1tm->tclk);
+-	return ret;
+ }
+ 
+ static const struct of_device_id sky1_timer_match_table[] = {
+@@ -379,10 +410,12 @@ static struct platform_driver sky1_timer_driver = {
+ 		.name = TIMER_NAME,
+ 		.of_match_table = sky1_timer_match_table,
+ 		.acpi_match_table = ACPI_PTR(sky1_timer_acpi_match),
++		/* The tick core keeps using the device; it can never go away. */
++		.suppress_bind_attrs = true,
+ 	},
+ 	.probe = sky1_timer_probe,
+ };
+-module_platform_driver(sky1_timer_driver);
++builtin_platform_driver(sky1_timer_driver);
+ 
+ MODULE_LICENSE("GPL v2");
+ MODULE_AUTHOR("Jerry Zhu <jerry.zhu@cixtech.com>");
