@@ -321,6 +321,8 @@ in
 
       systemd.services."podman-${serviceName}" = {
         environment.XDG_RUNTIME_DIR = "/run/user/${builtins.toString uid}";
+        # `pull = "newer"` on a floating tag leaves the previous image untagged.
+        serviceConfig.ExecStartPost = "-${lib.getExe config.virtualisation.podman.package} image prune -f";
         requires = [
           "user@${builtins.toString uid}.service"
           "redis-${serviceName}.service"
