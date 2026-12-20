@@ -20,8 +20,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11-small";
-    # proxmox-nixos still builds against the previous release.
-    nixpkgs-prev.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs-master.url = "github:NixOS/nixpkgs/master";
     llm-agents = {
@@ -42,7 +40,7 @@
     proxmox-nixos = {
       url = "github:codgician/proxmox-nixos/my";
       inputs = {
-        nixpkgs-stable.follows = "nixpkgs-prev";
+        nixpkgs-stable.follows = "nixpkgs";
         flake-compat.follows = "flake-compat";
         utils.follows = "flake-utils";
       };
