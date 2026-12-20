@@ -11,8 +11,13 @@ in
 {
   options.codgician.services.postgresql = {
     enable = lib.mkEnableOption "PostgreSQL";
-    # Pinned: another major version starts an empty cluster in its own data directory.
-    package = lib.mkPackageOption pkgs "postgresql_17" { };
+    # null follows system.stateVersion; a new major version starts an empty cluster
+    # in its own data directory, so run upgrade-pg-cluster before switching.
+    package = lib.mkPackageOption pkgs "postgresql" {
+      nullable = true;
+      default = null;
+      extraDescription = "`null` uses the `system.stateVersion` default of `services.postgresql.package`.";
+    };
 
     enableTCPIP = lib.mkEnableOption "TCP/IP connections";
 
@@ -34,7 +39,7 @@ in
   config = lib.mkIf cfg.enable {
     services.postgresql = {
       enable = true;
-      package = cfg.package.withJIT;
+      package = lib.mkIf (cfg.package != null) cfg.package;
       inherit (cfg) enableTCPIP;
       dataDir = "${cfg.dataDir}/${config.services.postgresql.package.psqlSchema}";
       enableJIT = true;

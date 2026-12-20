@@ -4,7 +4,7 @@
 let
   cfg = config.codgician.services.postgresql;
   newPostgres = pkgs.postgresql.withPackages config.services.postgresql.extensions;
-  oldPostgres = config.services.postgresql.package.withPackages config.services.postgresql.extensions;
+  oldPostgres = config.services.postgresql.finalPackage;
   user = "postgres";
   group = "postgres";
 in
@@ -12,6 +12,7 @@ pkgs.writeShellApplication {
   name = "upgrade-pg-cluster";
   runtimeInputs = with pkgs; [
     coreutils
+    gnugrep
     systemd
   ];
   text = ''
@@ -29,8 +30,14 @@ pkgs.writeShellApplication {
     chmod -R 700 "$NEWDATA"
     chown -R ${user}:${group} "$NEWDATA"
 
+    # pg_upgrade needs matching data checksum settings; initdb enables them by default since 18.
+    checksums=--no-data-checksums
+    if "$OLDBIN/pg_controldata" -D "$OLDDATA" | grep '^Data page checksum version: *[1-9]' > /dev/null; then
+      checksums=--data-checksums
+    fi
+
     cd "$NEWDATA"
-    sudo -u ${user} "$NEWBIN/initdb" -D "$NEWDATA"
+    sudo -u ${user} "$NEWBIN/initdb" -D "$NEWDATA" "$checksums"
 
     sudo -u ${user} "$NEWBIN/pg_upgrade" \
       --old-datadir "$OLDDATA" --new-datadir "$NEWDATA" \
@@ -38,6 +45,6 @@ pkgs.writeShellApplication {
       "$@"
 
     echo "If everything goes well, the newly migrated data is located in ''${NEWDATA}."
-    echo "Please manually backup the old data and overwrite it with migrated data."
+    echo "Switch to a configuration using PostgreSQL ${newPostgres.psqlSchema}; it reads ''${NEWDATA}."
   '';
 }
