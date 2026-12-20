@@ -51,7 +51,6 @@
             pandoc
             terraform
             smartmontools
-            ffmpeg-full
             tcping-go
             binwalk
             imhex
