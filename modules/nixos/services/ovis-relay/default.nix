@@ -12,15 +12,6 @@ let
 
   ovis = cfg.package;
 
-  # The relay ships in Ovis' source but not in its package; its dependencies resolve
-  # through the packaged node_modules.
-  relay = pkgs.runCommand "ovis-relay-${ovis.version}" { } ''
-    mkdir -p $out/share/ovis-relay
-    cp -r ${ovis.src}/relay $out/share/ovis-relay/relay
-    ln -s ${ovis}/share/ovis/shared $out/share/ovis-relay/shared
-    ln -s ${ovis}/share/ovis/node_modules $out/share/ovis-relay/node_modules
-  '';
-
   # The hosted app (`build:shell`), built from the same Ovis release the PCs run, with
   # nginx header snippets derived from the same sources as upstream's `_headers`, except
   # that it may connect to this host only, never to Ovis' own relays or services.
@@ -38,8 +29,13 @@ let
       bun run build:shell
       cat > nginx-headers.ts <<'EOF'
       import { mkdirSync, writeFileSync } from "node:fs";
-      import { IMMUTABLE_CACHE, REVALIDATE, shellContentSecurityPolicy } from "./server/static.ts";
-      import { pagePolicy } from "./server/file-view.ts";
+      import {
+        IMMUTABLE_CACHE,
+        KEPT_SET_COOKIE,
+        REVALIDATE,
+        pagePolicy,
+        shellContentSecurityPolicy,
+      } from "./packages/protocol/web-policy.ts";
       const header = (name: string, value: string) => {
         if (value.includes('"')) throw new Error(`unexpected quote in ''${name}`);
         return `add_header ''${name} "''${value}" always;\n`;
@@ -52,6 +48,7 @@ let
       writeFileSync("nginx/csp-render.conf", header("Content-Security-Policy", pagePolicy(null)));
       writeFileSync("nginx/cache-immutable.conf", header("Cache-Control", IMMUTABLE_CACHE));
       writeFileSync("nginx/cache-revalidate.conf", header("Cache-Control", REVALIDATE));
+      writeFileSync("nginx/kept.conf", header("Set-Cookie", KEPT_SET_COOKIE) + header("Cache-Control", "no-store"));
       EOF
       bun nginx-headers.ts
       runHook postBuild
@@ -65,8 +62,6 @@ let
       cp -r nginx $out/share/ovis-shell-nginx
       runHook postInstall
     '';
-    # The package's postInstall targets the server's layout, which the shell does not have.
-    postInstall = "";
 
     dontFixup = true;
   });
@@ -101,7 +96,7 @@ in
 
     # The CLI is only a wrapper; source, dependencies, and build hooks live in the unwrapped package.
     package = lib.mkPackageOption pkgs [ "llm-agents" "ovis" "unwrapped" ] {
-      extraDescription = "The relay and the hosted app are built from its source.";
+      extraDescription = "Provides the relay, and the hosted app is built from its source.";
     };
 
     port = lib.mkOption {
@@ -122,12 +117,12 @@ in
         wantedBy = [ "multi-user.target" ];
         after = [ "network.target" ];
         environment = {
-          # Every connection arrives from nginx, so per-address budgets cover all users.
-          RELAY_PER_ADDRESS_PER_MINUTE = "600";
-          RELAY_MAX_SOCKETS_PER_ADDRESS = "1024";
+          # Trust loopback nginx forwarding headers so per-address limits apply per client IP.
+          RELAY_TRUSTED_PROXY = "127.0.0.1,::1";
+          RELAY_PUBLIC_ORIGIN = "https://${domain}";
         };
         serviceConfig = {
-          ExecStart = "${lib.getExe pkgs.bun} ${relay}/share/ovis-relay/relay/bun.ts --port ${toString cfg.port} --hostname 127.0.0.1";
+          ExecStart = "${lib.getExe pkgs.bun} ${ovis}/share/ovis/apps/relay/bun.ts --port ${toString cfg.port} --hostname 127.0.0.1";
           DynamicUser = true;
           Restart = "on-failure";
           RestartSec = "5s";
@@ -168,6 +163,9 @@ in
         };
         "/assets/" = staticLocation { cache = "cache-immutable"; };
         "/.well-known/" = staticLocation { extraConfig = "default_type application/json;"; };
+        "= /kept" = staticLocation {
+          extraConfig = include "kept";
+        };
         # Quote regexes containing braces so nginx does not parse them as blocks.
         "~ \"^(${scope})$\"" = staticLocation {
           # Redirect from the validated capture, not the decoded and untrusted $uri.
