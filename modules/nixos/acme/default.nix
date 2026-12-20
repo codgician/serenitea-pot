@@ -77,6 +77,8 @@ in
           email = "codgician@outlook.com";
           environmentFile = config.sops.secrets.${zone.credential}.path;
           inherit (zone) dnsProvider;
+          # The LAN intercepts port 53 and answers SERVFAIL for _acme-challenge names, so no propagation check can pass there.
+          extraLegoFlags = [ "--dns.propagation.wait=60s" ];
           group = with config.services.nginx; lib.mkIf enable user;
           inherit (cert) reloadServices;
           extraDomainNames = lib.lists.unique cert.extraDomainNames;
