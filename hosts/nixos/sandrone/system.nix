@@ -40,7 +40,7 @@
       zsh.enable = true;
     };
 
-    home.stateVersion = "26.05";
+    home.stateVersion = "26.11";
     home.packages = with pkgs; [
       binwalk
     ];
@@ -78,5 +78,5 @@
 
   networking.firewall.enable = false;
 
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }

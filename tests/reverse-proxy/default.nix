@@ -59,7 +59,7 @@ let
           device = "/dev/vda";
           fsType = "ext4";
         };
-        system.stateVersion = "26.05";
+        system.stateVersion = "26.11";
         codgician.secrets.enable = false;
         security.acme.defaults.email = "reverse-proxy@example.invalid";
 

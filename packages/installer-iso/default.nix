@@ -92,7 +92,7 @@ let
           ];
 
           home-manager.users.codgi = {
-            home.stateVersion = "26.05";
+            home.stateVersion = "26.11";
             home.file."serenitea-pot".source = lib.codgician.rootDir;
 
             codgician.codgi = {

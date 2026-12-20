@@ -263,7 +263,7 @@
       zsh.enable = true;
     };
 
-    home.stateVersion = "26.05";
+    home.stateVersion = "26.11";
 
     home.packages = with pkgs; [
       nur.repos.codgician.gddr6
@@ -294,5 +294,5 @@
   # Use networkd
   networking.useNetworkd = true;
 
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }

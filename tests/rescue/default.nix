@@ -56,7 +56,7 @@ let
         };
         codgician.system.impermanence.enable = true;
         codgician.secrets.enable = false;
-        system.stateVersion = "26.05";
+        system.stateVersion = "26.11";
       }
     ];
   };

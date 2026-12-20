@@ -15,7 +15,7 @@ let
             device = "/dev/vda";
             fsType = "ext4";
           };
-          system.stateVersion = "26.05";
+          system.stateVersion = "26.11";
 
           # Every declared secret must be encrypted to both.
           codgician.secrets.hosts = [
@@ -66,7 +66,7 @@ let
   bridged = nodeWith {
     codgician.users.codgi.enable = true;
     home-manager.users.codgi = {
-      home.stateVersion = "26.05";
+      home.stateVersion = "26.11";
       codgician.codgi.oh-my-pi.enable = true;
     };
   };

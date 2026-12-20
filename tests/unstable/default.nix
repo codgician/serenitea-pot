@@ -29,7 +29,7 @@ let
           enable = true;
           devices.zroot = { inherit credentialFile; };
         };
-        system.stateVersion = "26.05";
+        system.stateVersion = "26.11";
       }
     ];
   };
@@ -43,7 +43,7 @@ let
         codgician.secrets.hosts = [ "furina" ];
         codgician.users.codgi.enable = true;
         system.primaryUser = "codgi";
-        home-manager.users.codgi.home.stateVersion = "26.05";
+        home-manager.users.codgi.home.stateVersion = "26.11";
         system.stateVersion = 7;
       }
     ];

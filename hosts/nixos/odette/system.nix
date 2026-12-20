@@ -142,7 +142,7 @@ in
     # The pen button emits F14 (hardware.nix), which XKB maps to XF86Launch5.
     dconf.settings."org/gnome/shell/keybindings".show-screenshot-ui = [ "XF86Launch5" ];
 
-    home.stateVersion = "26.05";
+    home.stateVersion = "26.11";
     home.packages = with pkgs; [
       yubikey-manager
       yubico-piv-tool
@@ -205,5 +205,5 @@ in
 
   networking.firewall.enable = false;
 
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }
