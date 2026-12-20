@@ -18,6 +18,7 @@ let
   # Plan tokens cannot call models.list. These are the per-user-quota models,
   # not the paid Gemini Developer API inventory.
   models = {
+    gemini-4-helium = flashEfforts ++ [ "xhigh" ];
     gemini-4-hydrogen = proEfforts ++ [ "xhigh" ];
     gemini-4-neon = proEfforts ++ [ "xhigh" ];
     gemini-4-carbon = proEfforts;
