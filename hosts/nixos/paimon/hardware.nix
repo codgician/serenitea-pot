@@ -6,7 +6,8 @@
 }:
 {
   # TPM2-based ZFS root unlock
-  # Generate credential: nix run .#mkzfscreds -- zroot > zroot.cred
+  # Generate credential: nix run .#mkzfscreds -- --pcr-ids 0,7,12,15 zroot > zroot.cred
+  # PCR 2 (add-in card option ROMs) differs between reboots on this machine, so it is left out.
   codgician.system.zfs-unlock = {
     enable = true;
     devices.zroot.credentialFile = ./zroot.cred;
