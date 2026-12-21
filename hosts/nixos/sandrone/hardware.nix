@@ -19,6 +19,7 @@
     kernelModules = [
       "amvx" # CIX P1 VPU (Linlon v5276) — V4L2 M2M video accelerator.
       "aipu" # CIX P1 Zhouyi v3 NPU.
+      "system_heap" # DMA-BUF heap the CIX VA-API driver allocates surfaces from.
     ];
     kernelParams = [
       "earlycon=pl011,mmio32,0x040d0000"
@@ -87,6 +88,8 @@
   # clears all five pipe instances.
   services.udev.extraRules = ''
     ACTION=="add|change", SUBSYSTEM=="platform", DRIVER=="linlondp", RUN+="${pkgs.runtimeShell} -c 'for f in /sys/kernel/debug/linlondp*/err_verbosity; do [ -w \"$$f\" ] && echo 0 > \"$$f\"; done'"
+    # The CIX VA-API driver opens the system heap read-write for every surface.
+    SUBSYSTEM=="dma_heap", KERNEL=="system", GROUP="video", MODE="0660"
   '';
 
   # The CIX display engine owns the connected outputs; Panthor provides render
