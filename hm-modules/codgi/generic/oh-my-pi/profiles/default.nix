@@ -75,7 +75,6 @@ builtins.mapAttrs
   (
     {
       dendro = dendroProfile;
-      local = import ./local.nix;
       github-copilot."config.yml" = import ./github-copilot.nix;
     }
     // builtins.mapAttrs (

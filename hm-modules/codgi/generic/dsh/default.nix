@@ -96,7 +96,7 @@ let
       id = "agent-default-model";
       config = {
         provider = routes.chat.name;
-        model = "claude-opus-5.5";
+        model = "claude-opus-5.6";
         reasoningEffort = "medium";
       };
     }

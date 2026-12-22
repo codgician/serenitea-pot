@@ -36,13 +36,13 @@ in
     defaultThinkingLevel = "high";
     modelRoles = {
       default = "dendro/gemini-4-neon:xhigh";
-      smol = "dendro/claude-haiku-5.5:medium";
-      task = "dendro/claude-opus-5.5:medium";
-      slow = "dendro/claude-opus-5.5:xhigh";
-      plan = "dendro/claude-opus-5.5:xhigh";
+      smol = "dendro/claude-haiku-5.6:medium";
+      task = "dendro/claude-opus-5.6:medium";
+      slow = "dendro/claude-opus-5.6:xhigh";
+      plan = "dendro/claude-opus-5.6:xhigh";
       advisor = "dendro/gpt-6.3-astra:high";
       vision = "dendro/gpt-6.1-terra:medium";
-      designer = "dendro/claude-opus-5.5:high";
+      designer = "dendro/claude-opus-5.6:high";
       commit = "dendro/gpt-6-luna:low";
       tiny = "dendro/gpt-6-luna:low";
     };
