@@ -23,6 +23,7 @@
           rust.enable = true;
         };
         dsh.enable = true;
+        ghostty.enable = true;
         git.enable = true;
         github-copilot-cli.enable = true;
         herdr.enable = true;

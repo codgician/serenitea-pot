@@ -21,10 +21,8 @@
     "Microsoft PowerPoint" = 462062816;
     "Microsoft Outlook" = 985367838;
     "Microsoft OneNote" = 784801555;
-    "Microsoft To Do" = 1274495053;
     "OneDrive" = 823766827;
     "Windows App" = 1295203466;
-    "Copilot" = 6738511300;
 
     "Telegram" = 747648890;
     "WeChat" = 836500024;
@@ -42,13 +40,11 @@
     "Userscripts" = 1463298887;
 
     "IT之家" = 570610859;
-    "高德地图" = 461703208;
     "Store Redirect" = 1601434613;
     "NetEaseMusic" = 944848654;
     "VidHub" = 1659622164;
     "APTV" = 1630403500;
     "Home Assistant" = 1099568401;
-    "CrystalFetch" = 6454431289;
   };
 
   codgician.system.brew.casks = [
