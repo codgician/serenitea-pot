@@ -74,7 +74,7 @@
     kitty
   ];
 
-  zramSwap.enable = true;
+  boot.zswap.enable = true;
 
   networking.firewall.enable = false;
 

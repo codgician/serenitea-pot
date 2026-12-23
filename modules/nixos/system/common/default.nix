@@ -6,6 +6,8 @@
 }:
 let
   cfg = config.codgician.system.common;
+  hasDesktop = config.codgician.system.capabilities.hasDesktop;
+  manageHostVm = !config.boot.isContainer && !config.codgician.system.wsl.enable;
   pubKeys = import (lib.codgician.secretsDir + "/pubkeys.nix");
   networkConfig = {
     MulticastDNS = true;
@@ -67,8 +69,12 @@ in
       ];
     };
 
-    # Enable sandboxed nix builds
-    nix.settings.sandbox = true;
+    # Enable sandboxed nix builds and keep builds below interactive / primary workloads
+    nix = {
+      settings.sandbox = true;
+      daemonCPUSchedPolicy = lib.mkDefault (if hasDesktop then "idle" else "batch");
+      daemonIOSchedClass = lib.mkDefault (if hasDesktop then "idle" else "best-effort");
+    };
 
     # Configure zsh
     programs.zsh = {
@@ -274,6 +280,59 @@ in
     };
 
     security.pam.sshAgentAuth.enable = true;
+
+    # Tune compressed swap defaults without disturbing server/ZFS/container/WSL hosts.
+    zramSwap.memoryPercent = lib.mkIf (manageHostVm && hasDesktop && config.zramSwap.enable) (
+      lib.mkDefault 100
+    );
+
+    boot.kernel.sysctl = lib.mkIf manageHostVm (
+      lib.mkMerge [
+        (lib.mkIf config.zramSwap.enable {
+          # zram sits in RAM with zero seek cost, so swap readahead only wastes CPU.
+          "vm.page-cluster" = lib.mkDefault 0;
+        })
+        (lib.mkIf (hasDesktop && config.zramSwap.enable) {
+          # Prefer compressing cold desktop anonymous pages over evicting file cache.
+          "vm.swappiness" = lib.mkDefault 150;
+        })
+        (lib.mkIf (hasDesktop && config.boot.zswap.enable) {
+          "vm.swappiness" = lib.mkDefault 100;
+          "vm.page-cluster" = lib.mkDefault 0;
+        })
+      ]
+    );
+
+    # Protect interactive desktop sessions from memory/CPU starvation and OOM stalls.
+    # Ancestor chain uses the same MemoryLow percentage so memory_recursiveprot cannot
+    # leak excess parent protection into app.slice.
+    systemd.slices = lib.mkIf hasDesktop {
+      "user".sliceConfig.MemoryLow = lib.mkDefault "5%";
+      "user-" = {
+        overrideStrategy = "asDropin";
+        sliceConfig.MemoryLow = lib.mkDefault "5%";
+      };
+    };
+    systemd.services."user@" = lib.mkIf hasDesktop {
+      serviceConfig.MemoryLow = lib.mkDefault "5%";
+    };
+    systemd.user.slices = lib.mkIf hasDesktop {
+      "session".sliceConfig = {
+        MemoryLow = lib.mkDefault "5%";
+        CPUWeight = lib.mkDefault 500;
+      };
+      # Monitor only user-owned app/background slices so session.slice is never
+      # targeted and oomd ownership checks match without root-level enableUserSlices.
+      "app".sliceConfig = {
+        ManagedOOMMemoryPressure = lib.mkDefault "kill";
+        ManagedOOMMemoryPressureLimit = lib.mkDefault "80%";
+      };
+      "background".sliceConfig = {
+        CPUWeight = lib.mkDefault 30;
+        ManagedOOMMemoryPressure = lib.mkDefault "kill";
+        ManagedOOMMemoryPressureLimit = lib.mkDefault "80%";
+      };
+    };
 
     # 26.11 defaults this to `false` for new installs; force-import on every host.
     boot.zfs.forceImportRoot = lib.mkIf config.boot.zfs.enabled (lib.mkDefault true);

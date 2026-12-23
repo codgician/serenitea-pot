@@ -195,7 +195,7 @@ in
     microsoft-edge
   ];
 
-  zramSwap.enable = true;
+  boot.zswap.enable = true;
 
   # Leave HibernateDelaySec unset: systemd hibernates on low battery, not a timer.
   services.logind.settings.Login = {
