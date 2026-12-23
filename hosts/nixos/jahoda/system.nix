@@ -246,6 +246,7 @@ in
           moonlight-qt
           thunderbird-bin
           firefox-bin
+          musescore
         ]
         ++ (with pkgs.nur.repos.codgician; [
           nanokvm-usb
