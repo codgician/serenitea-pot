@@ -1,6 +1,7 @@
 {
   inputs,
   lib,
+  pkgs,
 }:
 let
   inherit (lib.kernel) yes;
@@ -12,9 +13,22 @@ let
   # the original source to avoid import-from-derivation during evaluation.
   patchDir = "${inputs.cix-linux-main}/patches-7.3";
 
+  # Upstream patches whose context no longer matches linux-7.3.y, replaced in
+  # place so later patches still apply on top of them. Drop each entry once
+  # cix-linux-main rebases it.
+  refreshedPatches = {
+    # 7.3.10 made the irq callbacks take the irqsave variant of this lock.
+    "0017-gpio-add-acpi-support-to-cadence-driver.patch" =
+      pkgs.runCommand "0017-gpio-add-acpi-support-to-cadence-driver.patch" { }
+        ''
+          substitute ${patchDir}/0017-gpio-add-acpi-support-to-cadence-driver.patch $out \
+            --replace-fail 'guard(gpio_generic_lock)(' 'guard(gpio_generic_lock_irqsave)('
+        '';
+  };
+
   cixPatches = map (name: {
     inherit name;
-    patch = "${patchDir}/${name}";
+    patch = refreshedPatches.${name} or "${patchDir}/${name}";
   }) (builtins.filter (lib.hasSuffix ".patch") (lib.codgician.getRegularFileNames patchDir));
 
   localPatches = [
