@@ -40,6 +40,10 @@ in
         nix.enable = true;
         rust.enable = true;
       };
+      ghostty = {
+        enable = true;
+        package = pkgs.ghostty-gl33;
+      };
       git.enable = true;
       mcp.enable = true;
       oh-my-pi.enable = true;

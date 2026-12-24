@@ -1,0 +1,808 @@
+Upstream discussion: https://github.com/ghostty-org/ghostty/discussions/15408
+Source: https://github.com/ivankra/ghostty/compare/v1.4.0...c76860ad9d8d06d55b9d3fb7e79982d9c33ed951
+
+diff --git a/pkg/opengl/Buffer.zig b/pkg/opengl/Buffer.zig
+index c238f5208ad..ccf8bc188f5 100644
+--- a/pkg/opengl/Buffer.zig
++++ b/pkg/opengl/Buffer.zig
+@@ -226,7 +226,6 @@ pub const Target = enum(c_uint) {
+     array = c.GL_ARRAY_BUFFER,
+     element_array = c.GL_ELEMENT_ARRAY_BUFFER,
+     uniform = c.GL_UNIFORM_BUFFER,
+-    storage = c.GL_SHADER_STORAGE_BUFFER,
+     _,
+ };
+ 
+diff --git a/pkg/opengl/Program.zig b/pkg/opengl/Program.zig
+index 91dd60e0fb3..8c10e9aa2ae 100644
+--- a/pkg/opengl/Program.zig
++++ b/pkg/opengl/Program.zig
+@@ -78,6 +78,12 @@ pub fn use(p: Program) !Binding {
+     return .{};
+ }
+ 
++/// glGetUniformBlockIndex, null if the program has no such uniform block.
++pub fn uniformBlockIndex(self: Program, name: [:0]const u8) ?c.GLuint {
++    const index = glad.context.GetUniformBlockIndex.?(self.id, name.ptr);
++    return if (index == c.GL_INVALID_INDEX) null else index;
++}
++
+ pub fn uniformBlockBinding(
+     self: Program,
+     index: c.GLuint,
+diff --git a/pkg/opengl/Texture.zig b/pkg/opengl/Texture.zig
+index 63739b9296e..0889e094748 100644
+--- a/pkg/opengl/Texture.zig
++++ b/pkg/opengl/Texture.zig
+@@ -83,9 +83,6 @@ pub const InternalFormat = enum(c_int) {
+     srgb = c.GL_SRGB8,
+     srgba = c.GL_SRGB8_ALPHA8,
+ 
+-    rgba_compressed = c.GL_COMPRESSED_RGBA_BPTC_UNORM,
+-    srgba_compressed = c.GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM,
+-
+     // There are so many more that I haven't filled in.
+     _,
+ };
+@@ -140,6 +137,12 @@ pub const Binding = struct {
+         glad.context.BindTexture.?(@backingInt(b.target), 0);
+     }
+ 
++    /// glTexBuffer: attach a buffer's data store to a bound buffer texture.
++    pub fn buffer(b: Binding, internal_format: c.GLenum, id: c.GLuint) errors.Error!void {
++        glad.context.TexBuffer.?(@backingInt(b.target), internal_format, id);
++        try errors.getError();
++    }
++
+     pub fn generateMipmap(b: Binding) void {
+         glad.context.GenerateMipmap.?(@backingInt(b.target));
+     }
+diff --git a/pkg/opengl/VertexArray.zig b/pkg/opengl/VertexArray.zig
+index 44087687fea..9c1e5b53035 100644
+--- a/pkg/opengl/VertexArray.zig
++++ b/pkg/opengl/VertexArray.zig
+@@ -34,83 +34,4 @@ pub const Binding = struct {
+         glad.context.EnableVertexAttribArray.?(idx);
+         try errors.getError();
+     }
+-
+-    pub fn bindingDivisor(_: Binding, idx: c.GLuint, divisor: c.GLuint) !void {
+-        glad.context.VertexBindingDivisor.?(idx, divisor);
+-        try errors.getError();
+-    }
+-
+-    pub fn attributeBinding(
+-        _: Binding,
+-        attrib_idx: c.GLuint,
+-        binding_idx: c.GLuint,
+-    ) !void {
+-        glad.context.VertexAttribBinding.?(attrib_idx, binding_idx);
+-        try errors.getError();
+-    }
+-
+-    pub fn attributeFormat(
+-        _: Binding,
+-        idx: c.GLuint,
+-        size: c.GLint,
+-        typ: c.GLenum,
+-        normalized: bool,
+-        offset: c.GLuint,
+-    ) !void {
+-        glad.context.VertexAttribFormat.?(
+-            idx,
+-            size,
+-            typ,
+-            @intCast(@intFromBool(normalized)),
+-            offset,
+-        );
+-        try errors.getError();
+-    }
+-
+-    pub fn attributeIFormat(
+-        _: Binding,
+-        idx: c.GLuint,
+-        size: c.GLint,
+-        typ: c.GLenum,
+-        offset: c.GLuint,
+-    ) !void {
+-        glad.context.VertexAttribIFormat.?(
+-            idx,
+-            size,
+-            typ,
+-            offset,
+-        );
+-        try errors.getError();
+-    }
+-
+-    pub fn attributeLFormat(
+-        _: Binding,
+-        idx: c.GLuint,
+-        size: c.GLint,
+-        offset: c.GLuint,
+-    ) !void {
+-        glad.context.VertexAttribLFormat.?(
+-            idx,
+-            size,
+-            c.GL_DOUBLE,
+-            offset,
+-        );
+-        try errors.getError();
+-    }
+-
+-    pub fn bindVertexBuffer(
+-        _: Binding,
+-        idx: c.GLuint,
+-        buffer: c.GLuint,
+-        offset: c.GLintptr,
+-        stride: c.GLsizei,
+-    ) !void {
+-        glad.context.BindVertexBuffer.?(
+-            idx,
+-            buffer,
+-            offset,
+-            stride,
+-        );
+-        try errors.getError();
+-    }
+ };
+diff --git a/src/renderer/OpenGL.zig b/src/renderer/OpenGL.zig
+index 0abf318b9e0..5794ff12d5c 100644
+--- a/src/renderer/OpenGL.zig
++++ b/src/renderer/OpenGL.zig
+@@ -35,8 +35,8 @@ pub const swap_chain_count = 3;
+ 
+ const log = std.log.scoped(.opengl);
+ 
+-/// We require at least OpenGL 4.3
+-pub const MIN_VERSION_MAJOR = 4;
++/// We require at least OpenGL 3.3
++pub const MIN_VERSION_MAJOR = 3;
+ pub const MIN_VERSION_MINOR = 3;
+ 
+ alloc: std.mem.Allocator,
+@@ -95,76 +95,6 @@ pub fn deinit(self: *OpenGL) void {
+     self.* = undefined;
+ }
+ 
+-/// 32-bit windows cross-compilation breaks with `.c` for some reason, so...
+-const gl_debug_proc_callconv =
+-    @typeInfo(
+-        @typeInfo(
+-            @typeInfo(
+-                gl.c.GLDEBUGPROC,
+-            ).optional.child,
+-        ).pointer.child,
+-    ).@"fn".attrs.@"callconv";
+-
+-fn glDebugMessageCallback(
+-    src: gl.c.GLenum,
+-    typ: gl.c.GLenum,
+-    id: gl.c.GLuint,
+-    severity: gl.c.GLenum,
+-    len: gl.c.GLsizei,
+-    msg: [*c]const gl.c.GLchar,
+-    user_param: ?*const anyopaque,
+-) callconv(gl_debug_proc_callconv) void {
+-    _ = user_param;
+-
+-    const src_str: []const u8 = switch (src) {
+-        gl.c.GL_DEBUG_SOURCE_API => "OpenGL API",
+-        gl.c.GL_DEBUG_SOURCE_WINDOW_SYSTEM => "Window System",
+-        gl.c.GL_DEBUG_SOURCE_SHADER_COMPILER => "Shader Compiler",
+-        gl.c.GL_DEBUG_SOURCE_THIRD_PARTY => "Third Party",
+-        gl.c.GL_DEBUG_SOURCE_APPLICATION => "User",
+-        gl.c.GL_DEBUG_SOURCE_OTHER => "Other",
+-        else => "Unknown",
+-    };
+-
+-    const typ_str: []const u8 = switch (typ) {
+-        gl.c.GL_DEBUG_TYPE_ERROR => "Error",
+-        gl.c.GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR => "Deprecated Behavior",
+-        gl.c.GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR => "Undefined Behavior",
+-        gl.c.GL_DEBUG_TYPE_PORTABILITY => "Portability Issue",
+-        gl.c.GL_DEBUG_TYPE_PERFORMANCE => "Performance Issue",
+-        gl.c.GL_DEBUG_TYPE_MARKER => "Marker",
+-        gl.c.GL_DEBUG_TYPE_PUSH_GROUP => "Group Push",
+-        gl.c.GL_DEBUG_TYPE_POP_GROUP => "Group Pop",
+-        gl.c.GL_DEBUG_TYPE_OTHER => "Other",
+-        else => "Unknown",
+-    };
+-
+-    const msg_str = msg[0..@intCast(len)];
+-
+-    (switch (severity) {
+-        gl.c.GL_DEBUG_SEVERITY_HIGH => log.err(
+-            "[{d}] ({s}: {s}) {s}",
+-            .{ id, src_str, typ_str, msg_str },
+-        ),
+-        gl.c.GL_DEBUG_SEVERITY_MEDIUM => log.warn(
+-            "[{d}] ({s}: {s}) {s}",
+-            .{ id, src_str, typ_str, msg_str },
+-        ),
+-        gl.c.GL_DEBUG_SEVERITY_LOW => log.info(
+-            "[{d}] ({s}: {s}) {s}",
+-            .{ id, src_str, typ_str, msg_str },
+-        ),
+-        gl.c.GL_DEBUG_SEVERITY_NOTIFICATION => log.debug(
+-            "[{d}] ({s}: {s}) {s}",
+-            .{ id, src_str, typ_str, msg_str },
+-        ),
+-        else => log.warn(
+-            "UNKNOWN SEVERITY [{d}] ({s}: {s}) {s}",
+-            .{ id, src_str, typ_str, msg_str },
+-        ),
+-    });
+-}
+-
+ /// Prepares the provided GL context, loading it with glad.
+ fn prepareContext(getProcAddress: anytype) !void {
+     const version = try gl.glad.load(getProcAddress);
+@@ -184,12 +114,6 @@ fn prepareContext(getProcAddress: anytype) !void {
+         return error.OpenGLOutdated;
+     }
+ 
+-    // Enable debug output for the context.
+-    try gl.enable(gl.c.GL_DEBUG_OUTPUT);
+-
+-    // Register our debug message callback with the OpenGL context.
+-    gl.glad.context.DebugMessageCallback.?(glDebugMessageCallback, null);
+-
+     // Enable SRGB framebuffer for linear blending support.
+     try gl.enable(gl.c.GL_FRAMEBUFFER_SRGB);
+ }
+diff --git a/src/renderer/opengl/Pipeline.zig b/src/renderer/opengl/Pipeline.zig
+index ca470ef4a18..c78aece8d0d 100644
+--- a/src/renderer/opengl/Pipeline.zig
++++ b/src/renderer/opengl/Pipeline.zig
+@@ -37,6 +37,25 @@ stride: usize,
+ 
+ blending_enabled: bool,
+ 
++/// Vertex attributes, set up per draw for the vertex buffer: OpenGL 3.3 has
++/// no separate vertex buffer bindings, and attribute pointers capture the
++/// buffer bound when they're set.
++attributes: []const Attribute,
++divisor: gl.c.GLuint,
++
++/// Texture for the storage buffer, on texture unit `buffer_texture_unit`:
++/// OpenGL 3.3 has no storage buffers.
++buffer_texture: gl.Texture,
++
++const buffer_texture_unit = 4;
++
++const Attribute = struct {
++    size: gl.c.GLint,
++    type: gl.c.GLenum,
++    float: bool,
++    offset: usize,
++};
++
+ pub fn init(comptime VertexAttributes: ?type, opts: Options) !Self {
+     // Load and compile our shaders.
+     const program = try gl.Program.createVF(
+@@ -47,6 +66,7 @@ pub fn init(comptime VertexAttributes: ?type, opts: Options) !Self {
+ 
+     const pbind = try program.use();
+     defer pbind.unbind();
++    try bindNames(program);
+ 
+     const fbo = try gl.Framebuffer.create();
+     errdefer fbo.destroy();
+@@ -55,10 +75,9 @@ pub fn init(comptime VertexAttributes: ?type, opts: Options) !Self {
+ 
+     const vao = try gl.VertexArray.create();
+     errdefer vao.destroy();
+-    const vaobind = try vao.bind();
+-    defer vaobind.unbind();
+ 
+-    if (VertexAttributes) |VA| try autoAttribute(VA, vaobind, opts.step_fn);
++    const buffer_texture = try gl.Texture.create();
++    errdefer buffer_texture.destroy();
+ 
+     return .{
+         .program = program,
+@@ -66,99 +85,100 @@ pub fn init(comptime VertexAttributes: ?type, opts: Options) !Self {
+         .vao = vao,
+         .stride = if (VertexAttributes) |VA| @sizeOf(VA) else 0,
+         .blending_enabled = opts.blending_enabled,
++        .attributes = if (VertexAttributes) |VA| comptime attributesOf(VA) else &.{},
++        .divisor = switch (opts.step_fn) {
++            .per_vertex => 0,
++            .per_instance => 1,
++            .constant => std.math.maxInt(gl.c.GLuint),
++        },
++        .buffer_texture = buffer_texture,
+     };
+ }
+ 
+ pub fn deinit(self: *const Self) void {
++    self.buffer_texture.destroy();
+     self.program.destroy();
+ }
+ 
+-fn autoAttribute(
+-    T: type,
++/// Binds a step's vertex buffer and (steps have at most one) storage buffer.
++pub fn bindBuffers(
++    self: *const Self,
+     vaobind: gl.VertexArray.Binding,
+-    step_fn: Options.StepFunction,
++    buffers: []const ?gl.Buffer,
+ ) !void {
+-    const divisor: gl.c.GLuint = switch (step_fn) {
+-        .per_vertex => 0,
+-        .per_instance => 1,
+-        .constant => std.math.maxInt(gl.c.GLuint),
++    if (buffers[0]) |vbo| {
++        const vbobind = try vbo.bind(.array);
++        defer vbobind.unbind();
++        for (self.attributes, 0..) |a, i| {
++            const idx: gl.c.GLuint = @intCast(i);
++            try vaobind.enableAttribArray(idx);
++            try vbobind.attributeDivisor(idx, self.divisor);
++            if (a.float) {
++                try vbobind.attributeAdvanced(idx, a.size, a.type, false, @intCast(self.stride), a.offset);
++            } else {
++                try vbobind.attributeIAdvanced(idx, a.size, a.type, @intCast(self.stride), a.offset);
++            }
++        }
++    }
++    if (buffers.len > 1) if (buffers[1]) |buf| {
++        try gl.Texture.active(buffer_texture_unit);
++        const tbind = try self.buffer_texture.bind(.buffer);
++        try tbind.buffer(gl.c.GL_R32UI, buf.id);
+     };
++}
+ 
+-    inline for (@typeInfo(T).@"struct".field_names, @typeInfo(T).@"struct".field_types, 0..) |field_name, field_type, i| {
+-        try vaobind.enableAttribArray(i);
+-        try vaobind.attributeBinding(i, 0);
+-        try vaobind.bindingDivisor(i, divisor);
+-
+-        const offset = @offsetOf(T, field_name);
++/// Binds the uniform block and samplers that our shaders and custom shaders
++/// use by name (GLSL 3.30 has no layout(binding)), to the indices
++/// RenderPass binds them at.
++fn bindNames(program: gl.Program) !void {
++    if (program.uniformBlockIndex("Globals")) |index| {
++        try program.uniformBlockBinding(index, 1);
++    }
++    inline for (.{
++        .{ "image", 0 },
++        .{ "atlas_grayscale", 0 },
++        .{ "atlas_color", 1 },
++        .{ "iChannel0", 0 },
++        .{ "bg_cells", buffer_texture_unit },
++    }) |entry| {
++        program.setUniform(entry[0], entry[1]) catch |err| switch (err) {
++            error.UniformNameInvalid => {},
++            else => return err,
++        };
++    }
++}
+ 
+-        const FT = switch (@typeInfo(field_type)) {
++/// Vertex attributes for the fields of T.
++fn attributesOf(comptime T: type) []const Attribute {
++    const fields = @typeInfo(T).@"struct";
++    var attributes: [fields.field_names.len]Attribute = undefined;
++    for (fields.field_names, fields.field_types, &attributes) |name, FieldType, *a| {
++        const FT = switch (@typeInfo(FieldType)) {
+             .@"struct" => |s| s.backing_integer.?,
+             .@"enum" => |e| e.tag_type,
+-            else => field_type,
++            else => FieldType,
+         };
+-
+         const size, const IT = switch (@typeInfo(FT)) {
+-            .array => |a| .{ a.len, a.child },
++            .array => |arr| .{ arr.len, arr.child },
+             else => .{ 1, FT },
+         };
+-
+-        try switch (IT) {
+-            u8 => vaobind.attributeIFormat(
+-                i,
+-                size,
+-                gl.c.GL_UNSIGNED_BYTE,
+-                offset,
+-            ),
+-            u16 => vaobind.attributeIFormat(
+-                i,
+-                size,
+-                gl.c.GL_UNSIGNED_SHORT,
+-                offset,
+-            ),
+-            u32 => vaobind.attributeIFormat(
+-                i,
+-                size,
+-                gl.c.GL_UNSIGNED_INT,
+-                offset,
+-            ),
+-            i8 => vaobind.attributeIFormat(
+-                i,
+-                size,
+-                gl.c.GL_BYTE,
+-                offset,
+-            ),
+-            i16 => vaobind.attributeIFormat(
+-                i,
+-                size,
+-                gl.c.GL_SHORT,
+-                offset,
+-            ),
+-            i32 => vaobind.attributeIFormat(
+-                i,
+-                size,
+-                gl.c.GL_INT,
+-                offset,
+-            ),
+-            f16 => vaobind.attributeFormat(
+-                i,
+-                size,
+-                gl.c.GL_HALF_FLOAT,
+-                false,
+-                offset,
+-            ),
+-            f32 => vaobind.attributeFormat(
+-                i,
+-                size,
+-                gl.c.GL_FLOAT,
+-                false,
+-                offset,
+-            ),
+-            f64 => vaobind.attributeLFormat(
+-                i,
+-                size,
+-                offset,
+-            ),
+-            else => unreachable,
++        a.* = .{
++            .size = size,
++            .type = switch (IT) {
++                u8 => gl.c.GL_UNSIGNED_BYTE,
++                u16 => gl.c.GL_UNSIGNED_SHORT,
++                u32 => gl.c.GL_UNSIGNED_INT,
++                i8 => gl.c.GL_BYTE,
++                i16 => gl.c.GL_SHORT,
++                i32 => gl.c.GL_INT,
++                f16 => gl.c.GL_HALF_FLOAT,
++                f32 => gl.c.GL_FLOAT,
++                else => @compileError("unsupported vertex attribute type"),
++            },
++            .float = IT == f16 or IT == f32,
++            .offset = @offsetOf(T, name),
+         };
+     }
++    const final = attributes;
++    return &final;
+ }
+diff --git a/src/renderer/opengl/RenderPass.zig b/src/renderer/opengl/RenderPass.zig
+index 18066494204..f3f1c07c8b0 100644
+--- a/src/renderer/opengl/RenderPass.zig
++++ b/src/renderer/opengl/RenderPass.zig
+@@ -106,20 +106,8 @@ pub fn step(self: *Self, s: Step) void {
+         _ = sampler.sampler.bind(@intCast(i)) catch return;
+     };
+ 
+-    // Bind 0th buffer as the vertex buffer,
+-    // and bind the rest as storage buffers.
+-    if (s.buffers.len > 0) {
+-        if (s.buffers[0]) |vbo| vaobind.bindVertexBuffer(
+-            0,
+-            vbo.id,
+-            0,
+-            @intCast(s.pipeline.stride),
+-        ) catch return;
+-
+-        for (s.buffers[1..], 1..) |b, i| if (b) |buf| {
+-            _ = buf.bindBase(.storage, @intCast(i)) catch return;
+-        };
+-    }
++    // Bind 0th buffer as the vertex buffer and 1st as the storage buffer.
++    if (s.buffers.len > 0) s.pipeline.bindBuffers(vaobind, s.buffers) catch return;
+ 
+     if (s.pipeline.blending_enabled) {
+         gl.enable(gl.c.GL_BLEND) catch return;
+diff --git a/src/renderer/shaders/glsl/bg_color.f.glsl b/src/renderer/shaders/glsl/bg_color.f.glsl
+index 616c44b8968..196d4a29607 100644
+--- a/src/renderer/shaders/glsl/bg_color.f.glsl
++++ b/src/renderer/shaders/glsl/bg_color.f.glsl
+@@ -4,7 +4,7 @@
+ layout(location = 0) out vec4 out_FragColor;
+ 
+ void main() {
+-    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0;
++    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0u;
+ 
+     out_FragColor = load_color(
+             unpack4u8(bg_color_packed_4u8),
+diff --git a/src/renderer/shaders/glsl/bg_image.f.glsl b/src/renderer/shaders/glsl/bg_image.f.glsl
+index ee1195ef5b2..bc1ef28bd6f 100644
+--- a/src/renderer/shaders/glsl/bg_image.f.glsl
++++ b/src/renderer/shaders/glsl/bg_image.f.glsl
+@@ -4,7 +4,7 @@
+ // so as to align with our texture's directionality.
+ layout(origin_upper_left) in vec4 gl_FragCoord;
+ 
+-layout(binding = 0) uniform sampler2D image;
++uniform sampler2D image;
+ 
+ flat in vec4 bg_color;
+ flat in vec2 offset;
+@@ -15,7 +15,7 @@ flat in uint repeat;
+ layout(location = 0) out vec4 out_FragColor;
+ 
+ void main() {
+-    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0;
++    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0u;
+ 
+     // Our texture coordinate is based on the screen position, offset by the
+     // dest rect origin, and scaled by the ratio between the dest rect size
+@@ -26,7 +26,7 @@ void main() {
+     vec2 tex_size = textureSize(image, 0);
+ 
+     // If we need to repeat the texture, wrap the coordinates.
+-    if (repeat != 0) {
++    if (repeat != 0u) {
+         tex_coord = mod(mod(tex_coord, tex_size) + tex_size, tex_size);
+     }
+ 
+diff --git a/src/renderer/shaders/glsl/bg_image.v.glsl b/src/renderer/shaders/glsl/bg_image.v.glsl
+index d55aa174a80..502744dec82 100644
+--- a/src/renderer/shaders/glsl/bg_image.v.glsl
++++ b/src/renderer/shaders/glsl/bg_image.v.glsl
+@@ -1,6 +1,6 @@
+ #include "common.glsl"
+ 
+-layout(binding = 0) uniform sampler2D image;
++uniform sampler2D image;
+ 
+ layout(location = 0) in float in_opacity;
+ layout(location = 1) in uint info;
+@@ -36,7 +36,7 @@ flat out float opacity;
+ flat out uint repeat;
+ 
+ void main() {
+-    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0;
++    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0u;
+ 
+     vec4 position;
+     position.x = (gl_VertexID == 2) ? 3.0 : -1.0;
+diff --git a/src/renderer/shaders/glsl/cell_bg.f.glsl b/src/renderer/shaders/glsl/cell_bg.f.glsl
+index fa48c6736f3..c69156dae68 100644
+--- a/src/renderer/shaders/glsl/cell_bg.f.glsl
++++ b/src/renderer/shaders/glsl/cell_bg.f.glsl
+@@ -6,27 +6,26 @@ layout(origin_upper_left) in vec4 gl_FragCoord;
+ // Must declare this output for some versions of OpenGL.
+ layout(location = 0) out vec4 out_FragColor;
+ 
+-layout(binding = 1, std430) readonly buffer bg_cells {
+-    uint cells[];
+-};
++// A buffer texture (OpenGL 3.3 has no storage buffers).
++uniform usamplerBuffer bg_cells;
+ 
+ vec4 cell_bg() {
+-    uvec2 grid_size = unpack2u16(grid_size_packed_2u16);
++    ivec2 grid_size = ivec2(unpack2u16(grid_size_packed_2u16));
+     ivec2 grid_pos = ivec2(floor((gl_FragCoord.xy - grid_padding.wx) / cell_size));
+-    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0;
++    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0u;
+ 
+     vec4 bg = vec4(0.0);
+ 
+     // Clamp x position, extends edge bg colors in to padding on sides.
+     if (grid_pos.x < 0) {
+-        if ((padding_extend & EXTEND_LEFT) != 0) {
++        if ((padding_extend & EXTEND_LEFT) != 0u) {
+             grid_pos.x = 0;
+         } else {
+             return bg;
+         }
+-    } else if (grid_pos.x > grid_size.x - 1) {
+-        if ((padding_extend & EXTEND_RIGHT) != 0) {
+-            grid_pos.x = int(grid_size.x) - 1;
++    } else if (grid_pos.x >= grid_size.x) {
++        if ((padding_extend & EXTEND_RIGHT) != 0u) {
++            grid_pos.x = grid_size.x - 1;
+         } else {
+             return bg;
+         }
+@@ -34,14 +33,14 @@ vec4 cell_bg() {
+ 
+     // Clamp y position if we should extend, otherwise discard if out of bounds.
+     if (grid_pos.y < 0) {
+-        if ((padding_extend & EXTEND_UP) != 0) {
++        if ((padding_extend & EXTEND_UP) != 0u) {
+             grid_pos.y = 0;
+         } else {
+             return bg;
+         }
+-    } else if (grid_pos.y > grid_size.y - 1) {
+-        if ((padding_extend & EXTEND_DOWN) != 0) {
+-            grid_pos.y = int(grid_size.y) - 1;
++    } else if (grid_pos.y >= grid_size.y) {
++        if ((padding_extend & EXTEND_DOWN) != 0u) {
++            grid_pos.y = grid_size.y - 1;
+         } else {
+             return bg;
+         }
+@@ -49,7 +48,7 @@ vec4 cell_bg() {
+ 
+     // Load the color for the cell.
+     vec4 cell_color = load_color(
+-            unpack4u8(cells[grid_pos.y * grid_size.x + grid_pos.x]),
++            unpack4u8(texelFetch(bg_cells, grid_pos.y * grid_size.x + grid_pos.x).r),
+             use_linear_blending
+         );
+ 
+diff --git a/src/renderer/shaders/glsl/cell_text.f.glsl b/src/renderer/shaders/glsl/cell_text.f.glsl
+index 176efcbdebc..18d395e7e36 100644
+--- a/src/renderer/shaders/glsl/cell_text.f.glsl
++++ b/src/renderer/shaders/glsl/cell_text.f.glsl
+@@ -1,7 +1,7 @@
+ #include "common.glsl"
+ 
+-layout(binding = 0) uniform sampler2DRect atlas_grayscale;
+-layout(binding = 1) uniform sampler2DRect atlas_color;
++uniform sampler2DRect atlas_grayscale;
++uniform sampler2DRect atlas_color;
+ 
+ in CellTextVertexOut {
+     flat uint atlas;
+@@ -18,8 +18,8 @@ const uint ATLAS_COLOR = 1u;
+ layout(location = 0) out vec4 out_FragColor;
+ 
+ void main() {
+-    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0;
+-    bool use_linear_correction = (bools & USE_LINEAR_CORRECTION) != 0;
++    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0u;
++    bool use_linear_correction = (bools & USE_LINEAR_CORRECTION) != 0u;
+ 
+     switch (in_data.atlas) {
+         default:
+diff --git a/src/renderer/shaders/glsl/cell_text.v.glsl b/src/renderer/shaders/glsl/cell_text.v.glsl
+index 7e38e2f0c09..556f8dc352e 100644
+--- a/src/renderer/shaders/glsl/cell_text.v.glsl
++++ b/src/renderer/shaders/glsl/cell_text.v.glsl
+@@ -36,15 +36,14 @@ out CellTextVertexOut {
+     vec2 tex_coord;
+ } out_data;
+ 
+-layout(binding = 1, std430) readonly buffer bg_cells {
+-    uint bg_colors[];
+-};
++// A buffer texture (OpenGL 3.3 has no storage buffers).
++uniform usamplerBuffer bg_cells;
+ 
+ void main() {
+     uvec2 grid_size = unpack2u16(grid_size_packed_2u16);
+     uvec2 cursor_pos = unpack2u16(cursor_pos_packed_2u16);
+-    bool cursor_wide = (bools & CURSOR_WIDE) != 0;
+-    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0;
++    bool cursor_wide = (bools & CURSOR_WIDE) != 0u;
++    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0u;
+ 
+     // Convert the grid x, y into world space x, y by accounting for cell size
+     vec2 cell_pos = cell_size * vec2(grid_pos);
+@@ -117,7 +116,7 @@ void main() {
+     out_data.color = load_color(color, true);
+     // Get the BG color
+     out_data.bg_color = load_color(
+-            unpack4u8(bg_colors[grid_pos.y * grid_size.x + grid_pos.x]),
++            unpack4u8(texelFetch(bg_cells, int(grid_pos.y * grid_size.x + grid_pos.x)).r),
+             true
+         );
+     // Blend it with the global bg color
+@@ -130,17 +129,17 @@ void main() {
+     // If we have a minimum contrast, we need to check if we need to
+     // change the color of the text to ensure it has enough contrast
+     // with the background.
+-    if (min_contrast > 1.0f && (glyph_bools & NO_MIN_CONTRAST) == 0) {
++    if (min_contrast > 1.0f && (glyph_bools & NO_MIN_CONTRAST) == 0u) {
+         // Ensure our minimum contrast
+         out_data.color = contrasted_color(min_contrast, out_data.color, out_data.bg_color);
+     }
+ 
+     // Check if current position is under cursor (including wide cursor)
+-    bool is_cursor_pos = ((grid_pos.x == cursor_pos.x) || (cursor_wide && (grid_pos.x == (cursor_pos.x + 1)))) && (grid_pos.y == cursor_pos.y);
++    bool is_cursor_pos = ((grid_pos.x == cursor_pos.x) || (cursor_wide && (grid_pos.x == (cursor_pos.x + 1u)))) && (grid_pos.y == cursor_pos.y);
+ 
+     // If this cell is the cursor cell, but we're not processing
+     // the cursor glyph itself, then we need to change the color.
+-    if ((glyph_bools & IS_CURSOR_GLYPH) == 0 && is_cursor_pos) {
++    if ((glyph_bools & IS_CURSOR_GLYPH) == 0u && is_cursor_pos) {
+         out_data.color = load_color(unpack4u8(cursor_color_packed_4u8), use_linear_blending);
+     }
+ }
+diff --git a/src/renderer/shaders/glsl/common.glsl b/src/renderer/shaders/glsl/common.glsl
+index 1a7ea03a7cd..2ec2d151067 100644
+--- a/src/renderer/shaders/glsl/common.glsl
++++ b/src/renderer/shaders/glsl/common.glsl
+@@ -1,4 +1,4 @@
+-#version 430 core
++#version 330 core
+ 
+ // These are common definitions to be shared across shaders, the first
+ // line of any shader that needs these should be `#include "common.glsl"`.
+@@ -11,7 +11,8 @@
+ //----------------------------------------------------------------------------//
+ // Global Uniforms
+ //----------------------------------------------------------------------------//
+-layout(binding = 1, std140) uniform Globals {
++// GLSL 3.30 has no layout(binding): Pipeline.zig binds by name.
++layout(std140) uniform Globals {
+     uniform mat4 projection_matrix;
+     uniform vec2 screen_size;
+     uniform vec2 cell_size;
+diff --git a/src/renderer/shaders/glsl/image.f.glsl b/src/renderer/shaders/glsl/image.f.glsl
+index 4f89d7a78af..c2d43279893 100644
+--- a/src/renderer/shaders/glsl/image.f.glsl
++++ b/src/renderer/shaders/glsl/image.f.glsl
+@@ -1,13 +1,13 @@
+ #include "common.glsl"
+ 
+-layout(binding = 0) uniform sampler2D image;
++uniform sampler2D image;
+ 
+ in vec2 tex_coord;
+ 
+ layout(location = 0) out vec4 out_FragColor;
+ 
+ void main() {
+-    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0;
++    bool use_linear_blending = (bools & USE_LINEAR_BLENDING) != 0u;
+ 
+     vec4 rgba = texture(image, tex_coord);
+ 
+diff --git a/src/renderer/shaders/glsl/image.v.glsl b/src/renderer/shaders/glsl/image.v.glsl
+index 779fae32fb0..f16e184159d 100644
+--- a/src/renderer/shaders/glsl/image.v.glsl
++++ b/src/renderer/shaders/glsl/image.v.glsl
+@@ -1,6 +1,6 @@
+ #include "common.glsl"
+ 
+-layout(binding = 0) uniform sampler2D image;
++uniform sampler2D image;
+ 
+ layout(location = 0) in vec2 grid_pos;
+ layout(location = 1) in vec2 cell_offset;
+diff --git a/src/renderer/shadertoy.zig b/src/renderer/shadertoy.zig
+index 18bbb0f3999..8a709ab32d2 100644
+--- a/src/renderer/shadertoy.zig
++++ b/src/renderer/shadertoy.zig
+@@ -259,7 +259,8 @@ pub fn mslFromSpv(alloc: Allocator, spv: []const u8) ![:0]const u8 {
+ 
+ /// Convert SPIR-V binary to GLSL.
+ pub fn glslFromSpv(alloc: Allocator, spv: []const u8) ![:0]const u8 {
+-    const GLSL_VERSION = 430;
++    // OpenGL 3.3, without layout(binding): Pipeline.zig binds by name.
++    const GLSL_VERSION = 330;
+ 
+     const c = spvcross.c;
+     return try spvCross(alloc, c.SPVC_BACKEND_GLSL, spv, (struct {
+@@ -271,6 +272,13 @@ pub fn glslFromSpv(alloc: Allocator, spv: []const u8) ![:0]const u8 {
+             ) != c.SPVC_SUCCESS) {
+                 return error.SpvcFailed;
+             }
++            if (c.spvc_compiler_options_set_bool(
++                options,
++                c.SPVC_COMPILER_OPTION_GLSL_ENABLE_420PACK_EXTENSION,
++                c.SPVC_FALSE,
++            ) != c.SPVC_SUCCESS) {
++                return error.SpvcFailed;
++            }
+         }
+     }).setOptions);
+ }
+@@ -487,6 +495,9 @@ test "shadertoy to glsl" {
+     defer alloc.free(glsl);
+ 
+     // log.warn("glsl={s}", .{glsl});
++
++    try testing.expect(std.mem.startsWith(u8, glsl, "#version 330"));
++    try testing.expect(std.mem.indexOf(u8, glsl, "binding") == null);
+ }
+ 
+ const test_crt = @embedFile("shaders/test_shadertoy_crt.glsl");
