@@ -2,7 +2,6 @@
   lib,
   osConfig,
   pkgs,
-  hasGhostty,
   hasIioSensor,
   internalMonitor,
   tabletExtraConfig,
@@ -215,7 +214,7 @@
 
     -- Core apps & Noctalia shell panels
     hl.bind(mainMod .. " + SPACE",  hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))
-    ${lib.optionalString hasGhostty ''hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("ghostty"))''}
+    hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("ghostty"))
     hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd("nautilus"))
     hl.bind(mainMod .. " + L",      hl.dsp.exec_cmd(ipc .. "session lock"))
     hl.bind(mainMod .. " + N",      hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"))

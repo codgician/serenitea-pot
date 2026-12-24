@@ -139,8 +139,7 @@ in
   config = lib.mkIf cfg.enable {
     programs = {
       dconf.enable = true;
-      nautilus-open-any-terminal.enable =
-        config.home-manager.users.codgi.codgician.codgi.ghostty.enable or false;
+      nautilus-open-any-terminal.enable = true;
       hyprland = {
         enable = true;
         withUWSM = true;

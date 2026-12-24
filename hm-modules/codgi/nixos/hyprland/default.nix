@@ -8,7 +8,6 @@
 let
   cfg = config.codgician.codgi.hyprland;
   types = lib.types;
-  hasGhostty = config.codgician.codgi.ghostty.enable;
 
   defaultWallpaper = "${pkgs.hyprland}/share/hypr/wall2.png";
   effectiveWallpaper = if cfg.wallpaper != null then cfg.wallpaper else defaultWallpaper;
@@ -71,8 +70,8 @@ in
       default = [
         "org.gnome.Nautilus.desktop"
         "firefox.desktop"
+        "com.mitchellh.ghostty.desktop"
       ]
-      ++ lib.optional hasGhostty "com.mitchellh.ghostty.desktop"
       ++ (lib.optional (config.codgician.codgi.vscode.enable or false) "code.desktop");
       description = "List of .desktop file names to pin in the Noctalia dock and launcher.";
     };
@@ -85,11 +84,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    codgician.codgi.ghostty.enable = true;
+
     programs.noctalia = import ./noctalia.nix {
       inherit
         lib
         effectiveWallpaper
-        hasGhostty
         hasIioSensor
         pinnedIds
         userAvatar
@@ -102,7 +102,6 @@ in
         lib
         osConfig
         pkgs
-        hasGhostty
         hasIioSensor
         internalMonitor
         ;
@@ -244,7 +243,7 @@ in
     };
 
     # Matches Noctalia's Ghostty template so apply.sh leaves the Nix symlink intact.
-    programs.ghostty.settings = lib.mkIf hasGhostty { theme = "noctalia"; };
+    programs.ghostty.settings.theme = "noctalia";
 
     services.gpg-agent.pinentry.package = pkgs.pinentry-gnome3;
 

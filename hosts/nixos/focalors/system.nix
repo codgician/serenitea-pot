@@ -47,7 +47,15 @@ in
       git.enable = true;
       mcp.enable = true;
       oh-my-pi.enable = true;
-      gnome = { inherit wallpaper; };
+      gnome = {
+        inherit wallpaper;
+        favoriteApps = [
+          "org.gnome.Nautilus.desktop"
+          "firefox.desktop"
+          "com.mitchellh.ghostty.desktop"
+          "code.desktop"
+        ];
+      };
       pwsh.enable = true;
       ssh.enable = true;
       tmux.enable = true;

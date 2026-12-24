@@ -1,4 +1,11 @@
 { pkgs, ... }:
+let
+  wallpaper =
+    (pkgs.fetchurl {
+      url = "https://media.githubusercontent.com/media/codgician/assets/refs/heads/main/images/wallpapers/genshin-luna-viii.jpg";
+      sha256 = "sha256-VjoCRP8AENaUlItKCn2751GY+WtF0ncwcBWYuJHmCWE=";
+    }).outPath;
+in
 {
   codgician = {
     services = {
@@ -29,6 +36,16 @@
         haskell.enable = true;
         nix.enable = true;
         rust.enable = true;
+      };
+      ghostty.enable = true;
+      gnome = {
+        inherit wallpaper;
+        favoriteApps = [
+          "org.gnome.Nautilus.desktop"
+          "firefox.desktop"
+          "com.mitchellh.ghostty.desktop"
+          "code.desktop"
+        ];
       };
       git.enable = true;
       herdr.enable = true;
