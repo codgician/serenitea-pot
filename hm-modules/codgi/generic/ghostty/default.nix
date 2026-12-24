@@ -6,12 +6,11 @@
 }:
 let
   cfg = config.codgician.codgi.ghostty;
-  inherit (pkgs.stdenvNoCC.hostPlatform) isDarwin;
 in
 {
   options.codgician.codgi.ghostty = {
     enable = lib.mkEnableOption "Ghostty terminal emulator";
-    package = lib.mkPackageOption pkgs (if isDarwin then "ghostty-bin" else "ghostty") { };
+    package = lib.mkPackageOption pkgs "ghostty" { };
   };
 
   config = lib.mkIf cfg.enable {
@@ -21,7 +20,6 @@ in
       enableZshIntegration = true;
       settings = {
         font-family = "Cascadia Mono PL";
-        font-size = 11;
         background-opacity = 0.85;
         background-blur = true;
         window-decoration = "auto";

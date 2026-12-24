@@ -9,6 +9,7 @@ in
 {
   config = lib.mkIf cfg.enable {
     programs.ghostty.settings = {
+      font-size = 11;
       gtk-titlebar-style = "tabs";
       gtk-wide-tabs = false;
     };
