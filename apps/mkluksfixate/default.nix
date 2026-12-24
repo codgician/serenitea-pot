@@ -16,12 +16,22 @@ let
     (lib.filterAttrs (_: volumes: volumes != [ ]))
   ];
 
+  # Volumes whose key systemd-cryptsetup extends PCR 15 with after unlocking them
+  measuredVolumes = lib.mapAttrs (
+    _: cfg:
+    lib.attrNames (
+      lib.filterAttrs (
+        _: dev: lib.elem "tpm2-measure-pcr=yes" dev.crypttabExtraOpts
+      ) cfg.config.boot.initrd.luks.devices
+    )
+  ) (lib.intersectAttrs hostVolumes outputs.nixosConfigurations);
+
   # Generate bash associative array entries
-  hostVolumesStr = lib.concatStringsSep "\n" (
-    lib.mapAttrsToList (
-      host: volumes: ''["${host}"]="${lib.concatStringsSep " " volumes}"''
-    ) hostVolumes
-  );
+  toBashEntries =
+    hosts:
+    lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (host: volumes: ''["${host}"]="${lib.concatStringsSep " " volumes}"'') hosts
+    );
 
   # Reads `cryptsetup luksDump --dump-volume-key` on stdin and prints systemd's volume key id:
   # HMAC-SHA256(volume key, "cryptsetup:<name>:<LUKS UUID>"), as in src/shared/cryptsetup-util.c.
@@ -50,7 +60,7 @@ let
     print(hmac.new(key, prefix, hashlib.sha256).hexdigest())
   '';
 
-  defaultPcrs = "7";
+  defaultPcrs = "2+7+12+13+15";
 
   # Help text (kept at column 0 to avoid nix fmt confusion)
   helpText = ''
@@ -68,9 +78,16 @@ let
     and other key slots are kept. The passphrase and volume key only travel
     through pipes.
 
+    PCR 15 is bound to the value EXPECTED when each volume is unlocked, not the
+    current one, so no reboot is needed before enrolling: zeros for the first
+    volume, extended with the key of every volume before it for the others. Once
+    all volumes are unlocked, no slot can be unsealed until the next boot.
+
     WORKFLOW:
-      1. Run on the target host: sudo nix run .#${name} -- --tpm2-pcrs 2+7
-      2. Add each fixate-volume-key=<hex> to the volume's crypttabExtraOpts, rebuild
+      1. Add tpm2-measure-pcr=yes to every volume's crypttabExtraOpts, and order
+         the systemd-cryptsetup@<volume> initrd units by volume name
+      2. Run on the target host: sudo nix run .#${name}
+      3. Add each fixate-volume-key=<hex> to the volume's crypttabExtraOpts, rebuild
 
     OPTIONS:
       -h, --help          Show this help
@@ -104,7 +121,10 @@ in
         set -euo pipefail
 
         declare -A HOST_VOLUMES=(
-          ${hostVolumesStr}
+          ${toBashEntries hostVolumes}
+        )
+        declare -A MEASURED_VOLUMES=(
+          ${toBashEntries measuredVolumes}
         )
 
         err() { echo "Error: $*" >&2; exit 1; }
@@ -165,6 +185,18 @@ in
           [[ -r ''${devices[$i]} ]] || err "Cannot read ''${devices[$i]} (run as root)"
         done
 
+        # A bare 15 stands for the value expected when each volume is unlocked.
+        expected_pcr15=""
+        if [[ "$enroll" -eq 1 && "+$pcrs+" == *"+15+"* ]]; then
+          [[ ''${#selected[@]} -eq 0 ]] ||
+            err "PCR 15 depends on every volume; enroll all of them, or pass --tpm2-pcrs without 15"
+          for volume in "''${names[@]}"; do
+            [[ " ''${MEASURED_VOLUMES[$hostname]} " == *" $volume "* ]] ||
+              err "Volume '$volume' lacks tpm2-measure-pcr=yes in crypttabExtraOpts; add it, or pass --tpm2-pcrs without 15"
+          done
+          expected_pcr15=$(printf '%064d' 0)
+        fi
+
         log "Host: $hostname"
         for i in "''${!names[@]}"; do log "  ''${names[$i]}: ''${devices[$i]}"; done
         if [[ "$enroll" -eq 1 ]]; then
@@ -202,8 +234,17 @@ in
           results+=("$volume: fixate-volume-key=$id")
 
           if [[ "$enroll" -eq 1 ]]; then
-            log "Enrolling TPM2 on $volume ($device)..."
-            systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs="$pcrs" \
+            volume_pcrs=$pcrs
+            if [[ -n "$expected_pcr15" ]]; then
+              volume_pcrs="+$pcrs+"
+              volume_pcrs=''${volume_pcrs/+15+/+15:sha256=$expected_pcr15+}
+              volume_pcrs=''${volume_pcrs#+}
+              volume_pcrs=''${volume_pcrs%+}
+              expected_pcr15=$(printf '%s' "$expected_pcr15$id" | python3 -c \
+                'import hashlib, sys; print(hashlib.sha256(bytes.fromhex(sys.stdin.read())).hexdigest())')
+            fi
+            log "Enrolling TPM2 on $volume ($device) with PCRs $volume_pcrs..."
+            systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs="$volume_pcrs" \
               --unlock-key-file=<(printf '%s' "$passphrase") "$device" ||
               err "TPM2 enrollment failed on $device"
           fi
