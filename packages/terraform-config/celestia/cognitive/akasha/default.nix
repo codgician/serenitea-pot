@@ -37,5 +37,11 @@ in
     };
 
     azurerm_cognitive_deployment = deploymentResources;
+
+    # Consent to deploy fal models in Foundry projects (accepts fal Terms of Service)
+    azurerm_resource_provider_feature_registration.fal-enable-deploy = {
+      name = "Fal.EnableDeploy";
+      provider_name = "Microsoft.CognitiveServices";
+    };
   };
 }
