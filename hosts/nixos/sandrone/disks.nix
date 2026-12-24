@@ -1,4 +1,17 @@
 {
+  # mkluksfixate binds each volume to the PCR 15 value left by the volumes before it.
+  boot.initrd.systemd.services = {
+    "systemd-cryptsetup@cryptswap" = {
+      overrideStrategy = "asDropin";
+      after = [ "systemd-cryptsetup@crypted.service" ];
+    };
+    # The swap device appears before its key is measured, and resuming would skip that.
+    systemd-hibernate-resume = {
+      overrideStrategy = "asDropin";
+      after = [ "systemd-cryptsetup@cryptswap.service" ];
+    };
+  };
+
   disko.devices.disk = {
     main = {
       device = "/dev/nvme0n1";
@@ -20,6 +33,7 @@
               mountOptions = [ "umask=0077" ];
             };
           };
+          # Enroll TPM2 and get fixate-volume-key: sudo nix run .#mkluksfixate
           swap = {
             size = "72G";
             content = {
@@ -29,7 +43,13 @@
                 "--cipher"
                 "aes-xts-plain64"
               ];
-              settings.allowDiscards = true;
+              settings = {
+                allowDiscards = true;
+                crypttabExtraOpts = [
+                  "tpm2-device=auto"
+                  "tpm2-measure-pcr=yes"
+                ];
+              };
               content = {
                 type = "swap";
                 discardPolicy = "both";
@@ -46,7 +66,13 @@
                 "--cipher"
                 "aes-xts-plain64"
               ];
-              settings.allowDiscards = true;
+              settings = {
+                allowDiscards = true;
+                crypttabExtraOpts = [
+                  "tpm2-device=auto"
+                  "tpm2-measure-pcr=yes"
+                ];
+              };
               content = {
                 type = "btrfs";
                 extraArgs = [ "-f" ];
