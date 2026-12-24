@@ -48,6 +48,7 @@
                 crypttabExtraOpts = [
                   "tpm2-device=auto"
                   "tpm2-measure-pcr=yes"
+                  "fixate-volume-key=28b9991736fb47eb10a197e362f456b38d1b06db1f4046b3ed75a5d102d6b6ba"
                 ];
               };
               content = {
@@ -71,6 +72,7 @@
                 crypttabExtraOpts = [
                   "tpm2-device=auto"
                   "tpm2-measure-pcr=yes"
+                  "fixate-volume-key=3e64279c798279a998bce124a00f21d114b1400c02ed2dda3c698bf64ad7ffce"
                 ];
               };
               content = {
