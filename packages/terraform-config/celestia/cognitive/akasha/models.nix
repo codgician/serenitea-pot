@@ -44,6 +44,18 @@
       };
     };
 
+    "claude-sonnet-5-6" = {
+      model = {
+        format = "Anthropic";
+        name = "claude-sonnet-5-6";
+        version = "2";
+      };
+      sku = {
+        name = "GlobalStandard";
+        capacity = 80;
+      };
+    };
+
     "gpt-image-2" = {
       registry = {
         mode = "image_generation";
@@ -97,6 +109,18 @@
         format = "OpenAI";
         name = "gpt-live-1";
         version = "2026-09-10";
+      };
+      sku = {
+        name = "GlobalStandard";
+        capacity = 10;
+      };
+    };
+
+    "gpt-live-1.2" = {
+      model = {
+        format = "OpenAI";
+        name = "gpt-live-1.2";
+        version = "2026-12-18";
       };
       sku = {
         name = "GlobalStandard";
@@ -211,6 +235,42 @@
       sku = {
         name = "GlobalStandard";
         capacity = 6;
+      };
+    };
+
+    "muse-spark-1.3" = {
+      model = {
+        format = "Meta";
+        name = "muse-spark-1.3";
+        version = "1";
+      };
+      sku = {
+        name = "GlobalStandard";
+        capacity = 200;
+      };
+    };
+
+    "muse-ember-1.1" = {
+      model = {
+        format = "Meta";
+        name = "muse-ember-1.1";
+        version = "1";
+      };
+      sku = {
+        name = "GlobalStandard";
+        capacity = 200;
+      };
+    };
+
+    "muse-wonder-1.0" = {
+      model = {
+        format = "Meta";
+        name = "muse-wonder-1.0";
+        version = "1";
+      };
+      sku = {
+        name = "GlobalStandard";
+        capacity = 200;
       };
     };
   };
