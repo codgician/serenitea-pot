@@ -104,19 +104,8 @@
       };
     };
 
-    "gpt-live-1" = {
-      model = {
-        format = "OpenAI";
-        name = "gpt-live-1";
-        version = "2026-09-10";
-      };
-      sku = {
-        name = "GlobalStandard";
-        capacity = 10;
-      };
-    };
-
     "gpt-live-1.2" = {
+      registry.mode = "realtime";
       model = {
         format = "OpenAI";
         name = "gpt-live-1.2";
