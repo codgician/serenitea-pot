@@ -1,0 +1,67 @@
+Subject: [PATCH] panfrost: Make resources shareable in flush_resource()
+
+BOs of resources created without PIPE_BIND_SHARED are private to the VM, and
+the kernel refuses to export those (EINVAL). The frontend calls
+flush_resource() when an EGLImage is created from a texture or renderbuffer,
+so that the driver can put it in a shareable state while a context is still
+available, but panfrost left that callback empty. eglExportDMABUFImageMESA()
+therefore always failed for them.
+
+Move such resources to a shareable BO there, keeping their modifier.
+
+diff --git a/src/gallium/drivers/panfrost/pan_resource.c b/src/gallium/drivers/panfrost/pan_resource.c
+index bc3f251..5bd50aa 100644
+--- a/src/gallium/drivers/panfrost/pan_resource.c
++++ b/src/gallium/drivers/panfrost/pan_resource.c
+@@ -517,7 +517,28 @@ panfrost_resource_get_param(struct pipe_screen *pscreen,
+ static void
+ panfrost_flush_resource(struct pipe_context *pctx, struct pipe_resource *prsc)
+ {
+-   /* TODO */
++   struct panfrost_resource *rsrc = pan_resource(prsc);
++
++   /* Buffers may be persistently mapped, and depth/stencil is never shared. */
++   if (prsc->target == PIPE_BUFFER ||
++       util_format_is_depth_or_stencil(prsc->format) ||
++       (rsrc->bo->flags & (PAN_BO_SHARED | PAN_BO_SHAREABLE)))
++      return;
++
++   /* The resource is about to become visible outside of this context, and might
++    * be exported. It was not created with PIPE_BIND_SHARED, so its BO is
++    * private to our VM and the kernel refuses to export it. Move it to a
++    * shareable BO while we have a context to copy the content with.
++    */
++   uint64_t modifier = rsrc->modifier;
++
++   /* We can't write to AFBC-P resources */
++   if (drm_is_afbc(modifier))
++      modifier |= AFBC_FORMAT_MOD_SPARSE;
++
++   prsc->bind |= PIPE_BIND_SHARED;
++   pan_resource_modifier_convert(pan_context(pctx), rsrc, modifier, true,
++                                 "Moving to a shareable BO");
+ }
+ 
+ static inline bool
+@@ -1798,9 +1819,10 @@ pan_resource_modifier_convert(struct panfrost_context *ctx,
+ {
+    PAN_TRACE_FUNC(PAN_TRACE_GL_RESOURCE);
+ 
+-   bool need_shadow = rsrc->modifier_constant;
++   bool modifier_constant = rsrc->modifier_constant;
++   bool need_shadow = modifier_constant && modifier != rsrc->modifier;
+ 
+-   assert(!rsrc->modifier_constant || copy_resource);
++   assert(!modifier_constant || copy_resource);
+ 
+    struct pipe_resource templates[MAX_IMAGE_PLANES] = {0};
+    unsigned plane_count;
+@@ -1891,7 +1913,7 @@ pan_resource_modifier_convert(struct panfrost_context *ctx,
+       /* panfrost_resource_setup will force the modifier to stay constant when
+        * called with a specific modifier. We don't want that here, we want to
+        * be able to convert back to another modifier if needed */
+-      rsrc->modifier_constant = false;
++      rsrc->modifier_constant = modifier_constant;
+ 
+       struct pipe_resource *tmp_prsrc = &tmp_rsrc->base;
+ 
