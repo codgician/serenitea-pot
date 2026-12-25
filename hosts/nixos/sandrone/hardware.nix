@@ -59,6 +59,7 @@
   # Enable OpenGL
   hardware.graphics = {
     enable = true;
+    package = pkgs.mesa-panfrost;
     # Register the CIX VA-API back-end (`libcix_va_drv_video.so`) under
     # `/run/opengl-driver/lib/dri/`, the standard libva search path.
     # Apps then load it by name via `LIBVA_DRIVER_NAME=cix` (set
@@ -70,6 +71,9 @@
   # browsers, ffmpeg's vaapi backend, etc.). Apps that want a different
   # backend can still override per-invocation.
   environment.sessionVariables.LIBVA_DRIVER_NAME = "cix";
+
+  # Panfrost reports only OpenGL 3.1 for this Mali-G720 without it; ghostty-gl33 needs 3.3.
+  environment.sessionVariables.PAN_MESA_DEBUG = "gl3";
 
   # Silence the linlondp display engine's benign "err detect: ...
   # EMPTY|ACE0" flood. These are status-register snapshots the IRQ

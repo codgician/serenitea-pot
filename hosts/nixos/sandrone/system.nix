@@ -37,7 +37,10 @@ in
         nix.enable = true;
         rust.enable = true;
       };
-      ghostty.enable = true;
+      ghostty = {
+        enable = true;
+        package = pkgs.ghostty-gl33;
+      };
       gnome = {
         inherit wallpaper;
         favoriteApps = [
