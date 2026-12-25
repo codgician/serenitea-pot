@@ -94,6 +94,8 @@
     ACTION=="add|change", SUBSYSTEM=="platform", DRIVER=="linlondp", RUN+="${pkgs.runtimeShell} -c 'for f in /sys/kernel/debug/linlondp*/err_verbosity; do [ -w \"$$f\" ] && echo 0 > \"$$f\"; done'"
     # The CIX VA-API driver opens the system heap read-write for every surface.
     SUBSYSTEM=="dma_heap", KERNEL=="system", GROUP="video", MODE="0660"
+    # nvtop reads GPU utilisation from fdinfo counters that panthor leaves off by default.
+    ACTION=="add|bind|change", SUBSYSTEM=="platform", DRIVER=="panthor", ATTR{profiling}="3"
   '';
 
   # The CIX display engine owns the connected outputs; Panthor provides render
@@ -110,7 +112,6 @@
     nvme-cli
     usbutils
     powertop
-    nvtopPackages.nvidia
     nvtopPackages.panthor
     # CIX-patched ffmpeg as the system `ffmpeg`. Adds V4L2 M2M
     # decode/encode for the CIX P1 VPU on top of upstream 5.1.7;
