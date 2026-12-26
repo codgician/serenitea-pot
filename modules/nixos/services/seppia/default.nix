@@ -14,6 +14,8 @@ let
   # Serves /metrics and /admin without a key
   adminPort = 8004;
   driverVersion = config.hardware.nvidia.package.version;
+
+  dashboard = builtins.toFile "seppia-dashboard.json" (builtins.toJSON (import ./dashboard.nix));
 in
 {
   options.codgician.services.seppia = {
@@ -139,7 +141,7 @@ in
 
     codgician.services.grafana.provision = {
       prometheus.timeInterval = "2s";
-      dashboards = [ "${cfg.package}/share/grafana/dashboards/seppia.json" ];
+      dashboards = [ dashboard ];
     };
   };
 }

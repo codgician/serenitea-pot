@@ -80,3 +80,18 @@ For a `hosted_vllm` model without `max_input_tokens`, LiteLLM asks the server fo
 - Context: 2026-12-26; LiteLLM container on lumine, Seppia 0.8.5 as the server
 - Evidence: `/v1/model/info` showed 1048576 tokens and omp listed the model without images; after declaring the limits and capabilities it showed 524288 tokens with images
 - Probe: `omp models` lists the window and capabilities of every model
+
+## seppia-metric-meanings
+
+Several metrics of Seppia do not mean what their names suggest. The token counters, including those of the prefix cache, grow only when a request finishes, by its whole size, and the prompt counter includes cached tokens. The counts of `seppia_ttft_seconds` and `seppia_itl_seconds` grow with every token sent, and their sum equals the generated tokens whenever nothing runs. Tokens accepted in the same round arrive together, so more than half of the inter-token times are almost zero and their percentiles say little. For GPU memory, `seppia_kv_cache_usage_ratio` is the length of one session relative to the context limit, while the matching bytes are the memory set aside; neither says how full the cache is. `seppia_live_prefill_tok_s` reads far too high when prompts are short.
+
+- Context: 2026-12-26; Seppia 0.8.5 with Muse Glimmer 1.5 30B
+- Evidence: `src/serve/metrics.cpp`, `src/serve/chat.cpp` and `src/engine/loop.cpp` at v0.8.5; the live prompt speed read 42,300 tokens per second while the log showed only prompts of about 1,000 uncached tokens that took seconds
+- Probe: while no request runs, `seppia_ttft_seconds_count + seppia_itl_seconds_count` equals `seppia_tokens_generated_total`
+
+## glimmer-engine-speed
+
+On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed but not measurably in quality. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 25 turns per minute, NInfer 60 to 77, and QEngine 125 to 150. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
+
+- Context: 2026-12-26; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
+- Evidence: a benchmark on paimon with fixed histories; Seppia and QEngine solved 235 and 240 of 262 MATH problems, 155 and 158 of 164 HumanEval+ problems, 287 and 286 of 288 exact tool calls, and copied 62 of 64 files exactly from histories of about 50,000 tokens
