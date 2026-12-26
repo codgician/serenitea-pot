@@ -6,6 +6,8 @@ import { activeGoal, checkProject } from "./records.mts";
 // Every agent integration asks these functions what to say; only the delivery differs per host.
 
 const inbox = ".compass/inbox.md";
+const readPackage = () => ifPresent(() => readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const loadedPackage = readPackage();
 
 /** Orientation for a new or compacted session, or undefined outside a Compass repository. */
 export function sessionStart(cwd: string): string | undefined {
@@ -35,6 +37,10 @@ export function sessionStart(cwd: string): string | undefined {
 
 /** Why the agent should not finish yet, or undefined when the records are valid. */
 export function stopProblem(cwd: string): string | undefined {
+  // omp and pi keep running the code they loaded after an update replaces it, and its rules may be outdated.
+  if (readPackage() !== loadedPackage) {
+    return undefined;
+  }
   let errors: string[];
   try {
     const project = findProject(cwd);

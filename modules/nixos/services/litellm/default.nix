@@ -114,6 +114,7 @@ let
     "XAI_OAUTH_TOKEN_DIR" = "${tokenDir}/xai";
     "REDIS_URL" = "unix://${redisSocketPath}";
     GOOGLE_AI_PLAN_TOKEN_DIR = "${tokenDir}/google-ai-plan";
+    # @compass no-antigravity-proxy
     GOOGLE_AI_PLAN_USER_AGENT = "openclaw/${pkgs.llm-agents.openclaw.version}";
   }
   // lib.optionalAttrs cfg.adminUi.enable {
