@@ -137,7 +137,7 @@ let
     };
 in
 rec {
-  inherit commonOptions;
+  inherit commonOptions generatedOptions;
 
   basicModelType = types.submodule { options = commonOptions; };
   generatedModelType = types.submodule { options = generatedOptions; };

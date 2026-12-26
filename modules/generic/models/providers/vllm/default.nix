@@ -5,22 +5,17 @@ in
 {
   description = "Self-hosted vLLM (OpenAI-compatible) models";
   modelType = types.submodule {
-    options = modelLib.commonOptions // {
+    options = modelLib.generatedOptions // {
       apiBase = mkOption {
         type = types.str;
         description = "Base URL of the vLLM-compatible OpenAI endpoint.";
-      };
-      contextWindow = mkOption {
-        type = types.nullOr types.int;
-        default = null;
-        description = "Tokens of prompt and output together that the endpoint serves.";
       };
     };
   };
   provider = {
     transformer =
       name: spec:
-      (modelLib.mkModel {
+      modelLib.mkGeneratedModel {
         modelPrefix = "hosted_vllm";
         apiKeyEnv = "HOSTED_VLLM_API_KEY";
         tags = [
@@ -28,16 +23,26 @@ in
           "local"
         ];
         extraParams.api_base = spec.apiBase;
-      } name spec)
-      // lib.optionalAttrs (spec.contextWindow != null) { inherit (spec) contextWindow; };
-    models."qwen3.8-27b" = {
-      # sglang on paimon
-      apiBase = "http://192.168.0.22:8000/v1";
-      contextWindow = 262144;
-      path = "Qwen3.8-27B";
+      } name spec;
+    models."muse-glimmer-1.5-30b" = {
+      # seppia on paimon
+      apiBase = "http://192.168.0.22:8003/v1";
+      # @compass agent-window-below-server
+      contextWindow = 524288;
+      maxInputTokens = 524288;
+      maxOutputTokens = 131072;
+      supports = [
+        "toolCalls"
+        "parallelToolCalls"
+        "structuredOutputs"
+        "vision"
+        "reasoning"
+      ];
+      path = "Muse-Glimmer-1.5-30B-NVFP4-Abliterated";
       reasoningEfforts = [
         "low"
         "medium"
+        "high"
         "xhigh"
       ];
     };
