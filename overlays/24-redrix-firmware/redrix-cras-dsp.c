@@ -1,6 +1,7 @@
 #include <ladspa.h>
 #include <math.h>
 #include <stdlib.h>
+#include <xmmintrin.h>
 
 #include "drc.h"
 #include "eq2.h"
@@ -159,6 +160,9 @@ static void cras_run(LADSPA_Handle handle, unsigned long frames) {
     return;
   }
 
+  /* Flush subnormal values to zero, as CRAS does. */
+  const unsigned int host_mxcsr = _mm_getcsr();
+  _mm_setcsr(host_mxcsr | 0x8040);
   for (unsigned long offset = 0; offset < frames;) {
     unsigned long count = frames - offset;
     if (count > DRC_PROCESS_MAX_FRAMES) count = DRC_PROCESS_MAX_FRAMES;
@@ -180,6 +184,7 @@ static void cras_run(LADSPA_Handle handle, unsigned long frames) {
     instance->processed = 1;
     offset += count;
   }
+  _mm_setcsr(host_mxcsr);
 }
 
 static void cras_cleanup(LADSPA_Handle handle) {

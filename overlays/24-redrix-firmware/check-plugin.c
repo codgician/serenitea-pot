@@ -178,6 +178,29 @@ static void test_dsp_lifecycle(const LADSPA_Descriptor *descriptor,
   assert_dsp_output(second, first);
 }
 
+/* Subnormal values make the DSP miss its deadline once a sound has ended. */
+static void test_dsp_silence(const LADSPA_Descriptor *descriptor,
+                             struct dsp_ports ports, float *input[2],
+                             float *output[2]) {
+  LADSPA_Handle handle = descriptor->instantiate(descriptor, 48000);
+  assert(handle != NULL);
+  float latency = NAN;
+  descriptor->activate(handle);
+  for (int pass = 0; pass < 6; ++pass) {
+    for (int channel = 0; channel < 2; ++channel)
+      for (unsigned long frame = 0; frame < FRAMES; ++frame)
+        input[channel][frame] = pass ? 0.0f : 0.3f * sinf(0.115f * (float)frame);
+    run_dsp(descriptor, handle, ports, input, output, &latency, 1024);
+    for (int channel = 0; channel < 2; ++channel)
+      for (unsigned long frame = 0; frame < FRAMES; ++frame)
+        assert(fpclassify(output[channel][frame]) != FP_SUBNORMAL);
+  }
+  volatile float smallest = 0x1p-126f;
+  assert(fpclassify(smallest / 2.0f) == FP_SUBNORMAL); /* host state restored */
+  descriptor->deactivate(handle);
+  descriptor->cleanup(handle);
+}
+
 static float expected_speaker_gain(int percent) {
   if (percent <= 0) return 0.0f;
   if (percent > 100) percent = 100;
@@ -600,6 +623,9 @@ int main(int argc, char **argv) {
     printf("PASS: %lu Hz; DSP block sizes, delay, lifecycle, cleanup, in-place\n",
            rate);
   }
+
+  test_dsp_silence(dsp, dsp_ports, input, output);
+  puts("PASS: DSP output has no subnormal values after a sound");
 
   test_speaker_curve(speaker, speaker_ports);
   test_speaker_ramps(speaker, speaker_ports);
