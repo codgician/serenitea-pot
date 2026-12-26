@@ -64,3 +64,19 @@ On macOS, clang 23 refuses to compile the C code that zig 0.16 bootstraps from: 
 - Context: 2026-12-26; zig 0.16.0 on aarch64-darwin, nixpkgs-unstable cdaea047fcab
 - Evidence: <https://hydra.nixos.org/build/358386957> failed, the first failure since clang moved from 21 to 23
 - Probe: open <https://hydra.nixos.org/job/nixpkgs/unstable/zig_0_16.aarch64-darwin> and see whether the latest build succeeded
+
+## seppia-kv-format-fallback
+
+Without an explicit KV cache format, Seppia picks one that fits the free GPU memory at startup and only names it in its log. On an empty 48 GB card it picks `fp8` for Muse Glimmer 1.5 30B; with the card mostly in use it drops to 4 bits at 512K tokens and to 2 bits at 1M. With `--quant kv=fp8` it refuses to start instead.
+
+- Context: 2026-12-26; Seppia 0.8.5, RTX 4090 D 48 GB, Muse Glimmer 1.5 30B NVFP4
+- Evidence: `seppia serve --gpu-plan` with 1M tokens on a busy card reported `kv_format=seal2` as feasible, and `INFEASIBLE (insufficient VRAM …)` once `fp8` was explicit
+- Probe: `seppia serve <model> --ctx 1048576 --gpu-plan` while another process holds most of the GPU memory
+
+## litellm-hosted-vllm-window
+
+For a `hosted_vllm` model without `max_input_tokens`, LiteLLM asks the server for its context length and advertises that. It reports images, tools and reasoning as unsupported unless the model's configuration declares them. Clients that discover models through LiteLLM, such as omp, take both from there.
+
+- Context: 2026-12-26; LiteLLM container on lumine, Seppia 0.8.5 as the server
+- Evidence: `/v1/model/info` showed 1048576 tokens and omp listed the model without images; after declaring the limits and capabilities it showed 524288 tokens with images
+- Probe: `omp models` lists the window and capabilities of every model

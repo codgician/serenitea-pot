@@ -63,9 +63,18 @@
         cacheDir = "/xpool/llm/llm-cache";
       };
 
-      sglang = {
+      # @compass seppia-on-paimon
+      seppia = {
         enable = true;
-        monitoring.enable = true;
+        dataDir = "/xpool/llm/seppia";
+        model = "satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated";
+        drafter = "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant";
+        contextLength = 1048576;
+      };
+
+      sglang = {
+        enable = false;
+        monitoring.enable = false;
         cacheDir = "/xpool/llm/llm-cache";
         instances.qwen-chat = {
           model = "RadixArk/Qwen3.8-27B-NVFP4";
