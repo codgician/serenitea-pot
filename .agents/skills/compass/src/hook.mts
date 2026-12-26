@@ -26,7 +26,7 @@ export function sessionStart(cwd: string): string | undefined {
       lines.push(`${String(candidates.length)} open in ${inbox}, for the owner to settle when it fits the task:`, ...candidates.slice(0, 5));
     }
     lines.push(
-      "Before changing behavior, use the compass skill. When the owner states a lasting choice, constraint or promise, or approves one you proposed, record it before you finish.",
+      "Before changing behavior, use the compass skill. When the owner states a lasting choice, constraint or promise about this repository, or approves one you proposed, record it before you finish.",
       `CLI: ${launcher}`,
     );
     return lines.join("\n");

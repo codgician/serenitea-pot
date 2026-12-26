@@ -1,6 +1,6 @@
 {
   "name": "compass",
-  "version": "0.1.0+bdb49cd",
+  "version": "0.1.0+5e67984",
   "description": "Keep a repository's goals, principles, facts, decisions and specs in Markdown that agents read, update and check.",
   "homepage": "https://github.com/codgician/compass",
   "license": "MIT",
