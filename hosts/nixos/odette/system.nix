@@ -31,6 +31,7 @@ in
       nixos-vscode-server.enable = true;
       gnome.enable = true; # @compass gnome-desktop
       rasdaemon.enable = true;
+      steam.enable = true;
       intune = {
         enable = true;
         mdatp.enable = true;
