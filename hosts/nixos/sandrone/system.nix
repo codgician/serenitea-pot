@@ -26,6 +26,8 @@ in
     users.codgi = {
       enable = true;
       hashedPasswordSecret = "codgi-hashed-password";
+      # Virtual machines share guest memory with the GPU through /dev/udmabuf.
+      extraGroups = [ "kvm" ];
     };
   };
 
