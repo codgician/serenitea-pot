@@ -90,7 +90,7 @@
     };
 
     nixvirt = {
-      url = "github:AshleyYakeley/NixVirt";
+      url = "github:codgician/NixVirt/my";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

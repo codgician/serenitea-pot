@@ -566,15 +566,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1794607646,
-        "narHash": "sha256-FCU6uzL+1+35aOjf4CWUHUrC11wxGjWT2/xSat9u+A0=",
-        "owner": "AshleyYakeley",
+        "lastModified": 1798285448,
+        "narHash": "sha256-geMAdqR8N4pBvEMe5YAuhJzW8TDqWpKMc7CMI4RJHsc=",
+        "owner": "codgician",
         "repo": "NixVirt",
-        "rev": "b9489f0e4b1cef1d5fe5dcc48f705c1cdfc9e7a8",
+        "rev": "91807d79c4ca73d50fcda70340ba5e3a713f5b7d",
         "type": "github"
       },
       "original": {
-        "owner": "AshleyYakeley",
+        "owner": "codgician",
+        "ref": "my",
         "repo": "NixVirt",
         "type": "github"
       }
