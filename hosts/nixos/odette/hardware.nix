@@ -41,6 +41,9 @@ in
       "i915.enable_guc=3"
       # Chromebook DMI selects community firmware; pin only the paired topology.
       "snd_sof.tplg_filename=sof-adl-max98390-rt5682.tplg"
+      # Charge DMA-BUF heap buffers to the allocating cgroup, so Android's count
+      # against its memory limits.
+      "dma_heap.mem_accounting=1"
     ];
     kernelPackages = pkgs.linuxPackages_latest;
     kernelPatches = [
@@ -83,6 +86,15 @@ in
       {
         name = "hid-multitouch-redrix-surface";
         patch = ./kernel/hid-multitouch-redrix-surface.patch;
+      }
+      # Droidloom needs /dev/dma_heap/system to decode audio and video.
+      {
+        name = "dmabuf-system-heap";
+        patch = null;
+        structuredExtraConfig = {
+          DMABUF_HEAPS = lib.kernel.yes;
+          DMABUF_HEAPS_SYSTEM = lib.kernel.yes;
+        };
       }
     ];
     zfs.package = pkgs.zfs_unstable;

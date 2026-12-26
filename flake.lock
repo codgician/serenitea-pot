@@ -136,6 +136,27 @@
         "type": "github"
       }
     },
+    "droidloom": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798149486,
+        "narHash": "sha256-+iQx8r/BEjYigGNYigRn9fDkzCfRix+lRWO8eq9QArQ=",
+        "owner": "denialwm",
+        "repo": "droidloom",
+        "rev": "8f962370559a88521b85b98f71a013b59ddbb8a4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "denialwm",
+        "ref": "nixos",
+        "repo": "droidloom",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -676,6 +697,7 @@
         "darwin": "darwin",
         "darwin-unstable": "darwin-unstable",
         "disko": "disko",
+        "droidloom": "droidloom",
         "flake-compat": "flake-compat",
         "flake-parts": "flake-parts",
         "flake-utils": "flake-utils",

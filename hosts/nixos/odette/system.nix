@@ -65,7 +65,10 @@ in
 
     virtualization = {
       podman.enable = true;
-      waydroid.enable = true;
+      droidloom = {
+        enable = true;
+        gapps.enable = true;
+      };
     };
 
     users.codgi = {

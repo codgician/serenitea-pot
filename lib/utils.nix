@@ -175,6 +175,7 @@ rec {
       vscode-server.nixosModules.default
       proxmox-nixos.nixosModules.proxmox-ve
       gaze.nixosModules.default
+      droidloom.nixosModules.default
     ])
     ++ (builtins.attrValues inputs.nur-codgician.nixosModules);
   nixosModules = mkNixosModules inputs.home-manager;

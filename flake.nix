@@ -148,6 +148,11 @@
       url = "github:GunduLabs/gaze";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    droidloom = {
+      url = "github:denialwm/droidloom/nixos";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
