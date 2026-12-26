@@ -21,7 +21,7 @@ in
         user = "codgi";
       };
 
-      gnome.enable = true;
+      gnome.enable = true; # @compass gnome-desktop
       gaze = {
         enable = true;
         gui.enable = true;

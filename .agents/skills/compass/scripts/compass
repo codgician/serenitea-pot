@@ -1,0 +1,19 @@
+#!/bin/sh
+# Start the Compass CLI. Works through symlinks and reports a missing or old Node.js.
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+root=$(CDPATH='' cd -- "$(dirname -- "$self")/.." && pwd -P) || exit 1
+
+if command -v node >/dev/null 2>&1; then
+  node "$root/src/main.mjs" "$@"
+  status=$?
+  [ "$status" -eq 78 ] || exit "$status"
+fi
+echo "compass: Node.js 22.18 or newer is required on PATH. If this project has a development shell, run compass there. Compass checks are not running." >&2
+exit 1

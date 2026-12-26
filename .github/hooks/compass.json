@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "./.agents/skills/compass/scripts/compass hook session-start",
+        "timeoutSec": 30
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "./.agents/skills/compass/scripts/compass hook stop",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

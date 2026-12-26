@@ -38,7 +38,7 @@ in
     kernelParams = [
       "iommu.passthrough=0"
       "intel_iommu=on"
-      "i915.enable_guc=3"
+      "i915.enable_guc=3" # @compass odette-i915
       # Chromebook DMI selects community firmware; pin only the paired topology.
       "snd_sof.tplg_filename=sof-adl-max98390-rt5682.tplg"
       # Charge DMA-BUF heap buffers to the allocating cgroup, so Android's count
@@ -47,6 +47,7 @@ in
     ];
     kernelPackages = pkgs.linuxPackages_latest;
     kernelPatches = [
+      # The cros-ec-typec patches: @compass odette-usb-c-mode-in-kernel
       # Upstream v3: https://lore.kernel.org/all/20261028090932.27053-1-akuchynski@chromium.org/
       {
         name = "cros-ec-typec-priority-mode-selection";
@@ -243,7 +244,7 @@ in
     # Keep the board's amp parameters and use Nixpkgs' paired IPC3 firmware/topology.
     firmware = lib.mkBefore [
       pkgs.redrix.max98390-firmware
-      pkgs.sof-firmware
+      pkgs.sof-firmware # @compass odette-stock-audio
     ];
     bluetooth.enable = true;
     enableRedistributableFirmware = true;
@@ -302,6 +303,7 @@ in
 
   # Set PL1/PL2 from the current AC state; Redrix advertises a 35 W PL2.
   # Leave PL4 unchanged; clear any lingering intel_pstate cap.
+  # @compass odette-battery-power-loss
   systemd.services.rapl-power-limit-select = {
     description = "Set the RAPL power limit and turbo ceiling for the current AC/battery state";
     wantedBy = [ "multi-user.target" ];

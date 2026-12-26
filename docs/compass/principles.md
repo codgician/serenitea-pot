@@ -1,0 +1,32 @@
+# Principles
+
+## values-near-their-cause
+
+A value lives next to what decides it. Ask what would make it change.
+
+- The software, or the fixed way this fleet runs it: its module (port, public name, who may access it, its database).
+- The machine, at install time or because of its hardware: that host's files (disks, ESP, pools, boot loader, RAID, firmware, TPM, kernel).
+- A decision about one machine: that host's files (what it runs, where its data lives, taste).
+- The fleet as a whole: `lib/consts.nix`, nothing else.
+
+A relation between two machines is configured on the machine that acts: "lumine proxies jellyfin to paimon" is lumine's configuration. A table of facts belongs to the module that consumes it, and is filled next to the code each fact is about.
+
+- Boundary: Being read elsewhere is no reason to move a value. Every module is loaded on every host, so what a module declares is already visible everywhere.
+
+## independent-hosts
+
+Editing one host must never change another. Duplication is allowed: there are no roles, profiles or files shared between hosts. When in doubt, duplicate.
+
+- Boundary: No host evaluates another, except that `hosts/nixos/paimon/lab.nix` uses nahida's system as a container root.
+
+## consistent-desktop
+
+Desktop machines give the same experience. When one machine has stricter needs, choose for it and let the others follow.
+
+- Boundary: This covers NixOS desktops, not macOS or kiosks such as zibai. Settings for hardware such as a touchscreen apply only to machines that have it.
+
+## upstream-first
+
+Use upstream software as it is. Carry a local patch only when nothing else solves the problem.
+
+- Boundary: Hardware that upstream does not support yet may need patches, as the kernels of odette and sandrone do.

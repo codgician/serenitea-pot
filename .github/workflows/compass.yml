@@ -1,0 +1,23 @@
+name: Compass
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  compass:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: .agents/skills/compass/scripts/compass check
+      # Adds the changed records, and the decisions they affect, to the job summary.
+      - if: github.event_name == 'pull_request'
+        run: .agents/skills/compass/scripts/compass diff --base HEAD^1

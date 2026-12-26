@@ -124,3 +124,4 @@ config.tf.json
 
 # Log files
 *.log
+.compass/

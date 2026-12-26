@@ -11,6 +11,8 @@ in
     })
   ];
 
+  # @compass odette-stock-audio
+  # @compass odette-audio-processed-only
   services.pipewire.wireplumber = {
     extraLadspaPackages = [ pkgs.redrix.cras-dsp ];
     extraConfig."51-redrix-audio" = {

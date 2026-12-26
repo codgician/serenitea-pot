@@ -1,4 +1,4 @@
-# Metadata that cannot be derived from host evaluations:
+# Metadata that cannot be derived from host evaluations: @compass host-declared-secrets
 # - `operatorOnly`: files encrypted only to the operator (not declared by any host).
 # - `expires`: expiry dates checked by `nix run .#chkexp` (keyed by file relative to `secrets/files/`).
 {

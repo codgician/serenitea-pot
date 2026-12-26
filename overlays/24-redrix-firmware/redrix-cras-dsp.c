@@ -160,7 +160,7 @@ static void cras_run(LADSPA_Handle handle, unsigned long frames) {
     return;
   }
 
-  /* Flush subnormal values to zero, as CRAS does. */
+  /* Flush subnormal values to zero, as CRAS does. @compass rtkit-realtime-limit */
   const unsigned int host_mxcsr = _mm_getcsr();
   _mm_setcsr(host_mxcsr | 0x8040);
   for (unsigned long offset = 0; offset < frames;) {

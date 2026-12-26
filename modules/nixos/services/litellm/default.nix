@@ -68,6 +68,7 @@ let
       model_alias_map = routing.aliasMap;
       request_timeout = requestTimeout;
       stream = true;
+      # @compass no-antigravity-proxy
       custom_provider_map = [
         {
           provider = "google-ai-plan";

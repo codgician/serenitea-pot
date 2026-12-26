@@ -46,22 +46,18 @@ let
       name = "cix-kernel-fixes";
       patch = ./kernel-fixes.patch;
     }
-    # Preserve firmware-owned ACPI GPIO and regulator state. Without this,
-    # stage-2 powers off the mounted root NVMe before its command timeout.
+    # @compass sky1-firmware-power-rails
     {
       name = "cix-acpi-power-state";
       patch = ./acpi-power-state.patch;
     }
-    # EFI variables are StandaloneMM inside OP-TEE, reached by the firmware's
-    # runtime MM driver as a second OP-TEE client. Keep it from running while
-    # an optee driver call is in flight, or OP-TEE can wake one client's
-    # waiter through the other and the fTPM probe hangs forever.
+    # Keeps EFI runtime calls and optee calls from overlapping.
+    # @compass sky1-optee-efi-deadlock
     {
       name = "efi-optee-serialize";
       patch = ./efi-optee-serialize.patch;
     }
-    # CIX's GPT driver is the tick-broadcast device for the timer-stopping
-    # idle states; arm only deadlines its equality comparator can still hit.
+    # Arms only deadlines that can still fire. @compass sky1-gpt-missed-event
     {
       name = "sky1-gpt-broadcast";
       patch = ./sky1-gpt-broadcast.patch;

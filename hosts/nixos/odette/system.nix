@@ -29,7 +29,7 @@ in
   codgician = {
     services = {
       nixos-vscode-server.enable = true;
-      gnome.enable = true;
+      gnome.enable = true; # @compass gnome-desktop
       rasdaemon.enable = true;
       intune = {
         enable = true;
@@ -60,7 +60,7 @@ in
       auto-upgrade.enable = true;
       common.audio.enable = true;
       impermanence.enable = true;
-      secure-boot.enable = true;
+      secure-boot.enable = true; # @compass odette-boot-threat-model
     };
 
     virtualization = {

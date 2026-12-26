@@ -1,4 +1,5 @@
 # Each folder gives `checks` and, for VM tests run on demand, `vmTests`.
+# @compass checks-cover-what-hosts-miss
 args@{ lib, ... }:
 
 let

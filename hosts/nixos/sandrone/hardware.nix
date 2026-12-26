@@ -10,6 +10,7 @@
     initrd = {
       # With the firmware TPM, systemd-boot reports a TPM and initrd waits for
       # /dev/tpmrm0 before unlocking LUKS, so the fTPM driver must be here.
+      # Leave phy_cix_usbdp out: @compass sky1-usbdp-phy-blank-screen
       availableKernelModules = [
         "optee"
         "tpm_ftpm_tee"

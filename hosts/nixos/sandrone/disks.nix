@@ -1,5 +1,6 @@
 {
   # mkluksfixate binds each volume to the PCR 15 value left by the volumes before it.
+  # @compass disk-unlock-per-host
   boot.initrd.systemd.services = {
     "systemd-cryptsetup@cryptswap" = {
       overrideStrategy = "asDropin";

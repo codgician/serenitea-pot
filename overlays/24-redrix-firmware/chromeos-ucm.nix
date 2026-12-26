@@ -14,6 +14,7 @@ stdenvNoCC.mkDerivation {
     hash = "sha256-WaYVIdb6tenRIk1Xh5YhzFuhQ5gWhuim1AQbsjGciVE=";
     stripRoot = false;
   };
+  # Sets the amplifier gain. @compass redrix-amplifier-safe-gain
   patches = [ ./ucm/linux-adaptation.patch ];
 
   installPhase = ''

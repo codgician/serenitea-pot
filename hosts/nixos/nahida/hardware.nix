@@ -6,7 +6,7 @@
     interfaces.enp193s0f0v1.useDHCP = true;
 
     # Use systemd-resolved inside the container
-    # Workaround for bug https://github.com/NixOS/nixpkgs/issues/162686
+    # @compass nixos-container-resolv-conf
     useHostResolvConf = lib.mkForce false;
   };
 

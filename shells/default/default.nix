@@ -6,6 +6,7 @@ pkgs.mkShell {
     ssh-to-age
     direnv
     git
+    nodejs
     nixd
     attic-client
   ];

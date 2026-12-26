@@ -9,7 +9,7 @@ in
 {
   codgician = {
     services = {
-      gnome.enable = true;
+      gnome.enable = true; # @compass gnome-desktop
       nixos-vscode-server.enable = true;
     };
 

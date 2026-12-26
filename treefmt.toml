@@ -9,7 +9,7 @@ excludes = []
 [formatter.md]
 command = "mdformat"
 includes = [ "*.md" ]
-excludes = [ "LICENSE.md", "AGENTS.md" ]
+excludes = [ "LICENSE.md", "AGENTS.md", "docs/compass/*", ".agents/*" ]
 
 [formatter.yaml]
 command = "yamlfmt"
