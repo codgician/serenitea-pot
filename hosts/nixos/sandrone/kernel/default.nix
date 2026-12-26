@@ -26,10 +26,19 @@ let
         '';
   };
 
-  cixPatches = map (name: {
-    inherit name;
-    patch = refreshedPatches.${name} or "${patchDir}/${name}";
-  }) (builtins.filter (lib.hasSuffix ".patch") (lib.codgician.getRegularFileNames patchDir));
+  # Makes all GPU memory non-cacheable, which breaks GPU atomics. Mainline's
+  # coherent path is right for Sky1 once sky1-gpu-no-slc.patch is applied.
+  coherencyRework = "00114-drm-panthor-rework-bus-coherency-to-ACE-Lite-ACE-NON.patch";
+
+  patchNames = builtins.filter (lib.hasSuffix ".patch") (lib.codgician.getRegularFileNames patchDir);
+
+  cixPatches =
+    assert lib.assertMsg (builtins.elem coherencyRework patchNames)
+      "cix-linux-main no longer ships ${coherencyRework}; recheck sky1-gpu-no-slc.patch";
+    map (name: {
+      inherit name;
+      patch = refreshedPatches.${name} or "${patchDir}/${name}";
+    }) (lib.remove coherencyRework patchNames);
 
   localPatches = [
     # Build fix for a defect in the downstream CIX patchset.
@@ -56,6 +65,12 @@ let
     {
       name = "sky1-gpt-broadcast";
       patch = ./sky1-gpt-broadcast.patch;
+    }
+    # The display controller cannot read the system cache, so GPU writes must
+    # bypass it. Drop once CIX's upstream Sky1 GPU series is in the kernel.
+    {
+      name = "sky1-gpu-no-slc";
+      patch = ./sky1-gpu-no-slc.patch;
     }
   ];
 
