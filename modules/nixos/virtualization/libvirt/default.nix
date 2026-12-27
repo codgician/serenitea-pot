@@ -29,6 +29,9 @@ in
       swtpm.enable = true;
     };
 
+    # Updates the definitions before onBoot starts the domains from them.
+    systemd.services.nixvirt.before = [ "libvirt-guests.service" ];
+
     codgician.system.impermanence.extraItems = [
       {
         type = "directory";
