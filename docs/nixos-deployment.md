@@ -35,7 +35,7 @@ nix run .#secrets -- rekey
 
 ## Install NixOS
 
-Before installation, please ensure `config.codgician.services.secure-boot.enabled` is set to `false`.
+Before installation, please ensure `config.codgician.system.secure-boot.enable` is set to `false`.
 
 Run following command under repo root path:
 
@@ -47,4 +47,4 @@ You can now reboot from Live CD and boot into your newly installed device.
 
 ## Enable secure boot
 
-After first boot, you may try enabling Secure Boot back by setting `codgician.services.secure-boot.enable = true` and following [Lanzaboote's Quick Start Guide](https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md).
+After first boot, you may try enabling Secure Boot back by setting `codgician.system.secure-boot.enable = true` and following [Lanzaboote's Quick Start Guide](https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md).

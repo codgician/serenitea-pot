@@ -61,7 +61,7 @@ rec {
       executable = true;
     };
     extension = agent: "${herdrIntegrations}/${agent}/herdr-agent-state.ts";
-    # SessionStart entry in the hook format Claude Code, Codex and Droid share.
+    # SessionStart entry in the hook format Claude Code and Codex share.
     sessionStart = hook: {
       hooks = [
         {
