@@ -140,6 +140,14 @@ libvirt's `on_crash` covers only a guest that reports a panic. When QEMU itself 
 - Context: 2026-12-27; libvirt 12.8.0
 - Evidence: after `kill -9` of QEMU the domain was still `shut off (crashed)` 30 s later; with the hook a new QEMU ran after 1 to 5 s
 
+## macos-missing-isb
+
+macOS's kernel tests whether it can write to an address, and reads the CPU's answer without an `isb` in between. Apple's CPUs give the right answer even so, but a Cortex-A720 gives that of the test before. The kernel then copies a page in a way that does not allow for a page that is missing, and panics with "Kernel data abort". Finder ran into this whenever it copied a large application from a disk image.
+
+- Context: 2026-12-27; macOS 27.3.1 on sandrone, whose Cortex-A520 cores are not affected
+- Evidence: in a small guest on a Cortex-A720 more than 99.9 % of the answers were stale without the `isb`, and none with it; three copies of BlueBubbles in Finder ended in a panic; of ten with the `isb` none did, eight matched the original, and two, during which a second test used the same machine, did not finish
+- Probe: once Apple has changed the code, the patch in `raiden-ei.plist` finds nothing, and the firmware writes `patch for com.apple.kernel: 0 replaced` to the serial port
+
 ## macos-guest-upgrade
 
 An arm64 macOS guest cannot upgrade its own system. `reims-ctl upgrade` does it from outside while the guest is off: it writes the new macOS around the guest's data. A macOS boots only with patches that were made for it. The upgrade writes new ones to `config.cpio`, beside the disk.

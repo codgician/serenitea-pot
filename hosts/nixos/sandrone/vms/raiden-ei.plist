@@ -6,6 +6,18 @@
 	<string>Macmini9,1</string>
 	<key>Kernel</key>
 	<dict>
+		<!-- Adds an isb to mmu_kvtop_wpreflight, before it reads PAR_EL1. @compass macos-missing-isb -->
+		<key>Patch</key>
+		<array>
+			<dict>
+				<key>Identifier</key>
+				<string>com.apple.kernel</string>
+				<key>Find</key>
+				<data>IHgI1QF0ONUiQhvVgQAANwEsQLMgvECSwANf1gAAgNLAA1/W</data>
+				<key>Replace</key>
+				<data>IHgI1d8/A9UBdDjVIkIb1T8AQPIBLECzILxAkgAAn5rAA1/W</data>
+			</dict>
+		</array>
 		<key>VmmHide</key>
 		<array>
 			<string>adid</string>
