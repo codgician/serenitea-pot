@@ -36,6 +36,7 @@ in
       {
         type = "directory";
         path = "/var/lib/libvirt";
+        mode = "0755"; # QEMU may run as a user of its own
       }
       {
         type = "directory";

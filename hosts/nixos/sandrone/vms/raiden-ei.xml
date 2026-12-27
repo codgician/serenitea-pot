@@ -8,7 +8,7 @@
     <allocation mode="immediate"/>
   </memoryBacking>
   <!-- The Cortex-A720 cores; 2 to 5 are the small ones. -->
-  <vcpu placement="static" cpuset="0-1,6-11">6</vcpu>
+  <vcpu placement="static" cpuset="0-1,6-11">4</vcpu>
   <os>
     <type arch="aarch64" machine="vmapple">hvm</type>
     <loader readonly="yes" type="rom">@firmware@</loader>
@@ -16,7 +16,7 @@
   <cpu mode="host-passthrough"/>
   <on_poweroff>destroy</on_poweroff>
   <on_reboot>restart</on_reboot>
-  <on_crash>destroy</on_crash>
+  <on_crash>restart</on_crash>
   <devices>
     <emulator>@qemu@</emulator>
     <disk type="file" device="disk">
@@ -32,7 +32,8 @@
       <address type="virtio-mmio"/>
     </disk>
     <interface type="bridge">
-      <mac address="@mac@"/>
+      <!-- @compass raiden-ei-poses-as-mac -->
+      <mac address="ac:79:86:5a:1d:e2"/>
       <source bridge="br0"/>
       <model type="virtio"/>
       <address type="virtio-mmio"/>

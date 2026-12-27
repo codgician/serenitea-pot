@@ -13,12 +13,21 @@ let
     reims-vgpu
     ;
 
-  # raiden-ei's directory is laid out as reims-ctl does it. config.cpio there has
-  # the patches that the macOS on the disk boots with. @compass macos-on-libvirt
+  # Laid out as reims-ctl does it. config.cpio there has the patches that the
+  # macOS on the disk boots with. @compass macos-on-libvirt
+  images = "/var/lib/libvirt/images/raiden-ei";
+
+  # QEMU keeps reims-ctl's lock of the directory until it exits, so that neither
+  # starts while the other uses the disk.
   raiden-ei-qemu = pkgs.writeShellScript "raiden-ei-qemu" ''
-    images=/var/lib/libvirt/images/raiden-ei
+    images=${images}
     case "$*" in
       *"loader,file=$images/cache/boot.cpio"*)
+        exec 9<> "$images/.reims-ctl-lock"
+        if ! ${lib.getExe' pkgs.util-linux "flock"} --nonblock 9; then
+          echo "raiden-ei-ctl is still working on the disk of raiden-ei" >&2
+          exit 1
+        fi
         ${lib.getExe reims-vgpu.makeAmbrosiaBundle} "$images/cache/boot.cpio" \
           ${./raiden-ei.plist} "$images/config.cpio" || exit
         ;;
@@ -36,7 +45,7 @@ let
         echo "raiden-ei is $state. Shut it down first." >&2
         exit 1
       fi
-      exec sudo -u qemu-libvirtd env HOME=/var/lib/libvirt/images/raiden-ei/reims-ctl \
+      exec sudo -u qemu-libvirtd env HOME=${images}/reims-ctl \
         ${lib.getExe reims-ctl} "$@"
     '';
   };
@@ -69,19 +78,14 @@ in
     "video"
   ];
 
-  # raiden-ei, a macOS machine. The MAC address is the one that its firmware
-  # derives from the ECID.
-  sops.secrets = {
-    "raiden-ei-ecid" = { };
-    "raiden-ei-mac" = { };
-  };
+  # raiden-ei, a macOS machine.
+  sops.secrets."raiden-ei-ecid" = { };
   sops.templates."raiden-ei.xml" = {
     content =
       let
         values = {
           ecid = config.sops.placeholder."raiden-ei-ecid";
           firmware = "${ambrosia}/share/ambrosia/ambrosia.bin";
-          mac = config.sops.placeholder."raiden-ei-mac";
           panvk = "${mali-panvk}/share/vulkan/icd.d/panfrost_icd.aarch64.json";
           qemu = "${raiden-ei-qemu}";
         };
@@ -100,12 +104,12 @@ in
       };
     in
     {
-      "/var/lib/libvirt/images/raiden-ei" = {
+      ${images} = {
         d = directory;
         h.argument = "+C"; # no copy-on-write, for files created from then on
       };
-      "/var/lib/libvirt/images/raiden-ei/cache".d = directory;
-      "/var/lib/libvirt/images/raiden-ei/reims-ctl".d = directory;
+      "${images}/cache".d = directory;
+      "${images}/reims-ctl".d = directory;
     };
 
   virtualisation.libvirt.connections."qemu:///system".domains = [
@@ -115,6 +119,32 @@ in
       restart = false; # @compass macos-on-libvirt
     }
   ];
+
+  # @compass raiden-ei-always-on
+  virtualisation.libvirtd.hooks.qemu.raiden-ei = pkgs.writeShellScript "raiden-ei-hook" ''
+    if [ "$1 $2 $4" = "raiden-ei release crashed" ]; then
+      ${lib.getExe' config.systemd.package "systemctl"} restart --no-block raiden-ei-restart.service
+    fi
+  '';
+  systemd.services.raiden-ei-restart = {
+    description = "Start raiden-ei again after a crash";
+    restartIfChanged = false;
+    startLimitIntervalSec = 600;
+    startLimitBurst = 5;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true; # systemd forgets how often an inactive unit was started
+      ExecStart = "${lib.getExe' config.virtualisation.libvirtd.package "virsh"} -c qemu:///system start raiden-ei";
+      Restart = "on-failure";
+      RestartSec = 10;
+    };
+  };
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = false;
+    AllowHibernation = false;
+    AllowHybridSleep = false;
+    AllowSuspendThenHibernate = false;
+  };
 
   # The machine joins the LAN through br0, which takes over the address of enp49s0.
   systemd.services.nixvirt = {
