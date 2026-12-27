@@ -95,3 +95,61 @@ On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ 
 
 - Context: 2026-12-26; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
 - Evidence: a benchmark on paimon with fixed histories; Seppia and QEngine solved 235 and 240 of 262 MATH problems, 155 and 158 of 164 HumanEval+ problems, 287 and 286 of 288 exact tool calls, and copied 62 of 64 files exactly from histories of about 50,000 tokens
+
+## libvirt-vmapple-no-pci
+
+libvirt takes QEMU's `vmapple` machine for one without a PCI bus and refuses PCI devices on it, although the machine has one. It accepts a device that is declared for virtio-mmio, and `<qemu:override>` can then turn that device into the PCI device that macOS needs.
+
+- Context: 2026-12-26; libvirt 12.8.0, QEMU 11.2
+- Evidence: without the overrides, defining raiden-ei failed with `XML error: No PCI buses available`; with them it boots with its disks, network and guest agent
+- Probe: `virsh define` a domain with `machine="vmapple"` and a virtio disk without an address
+
+## reims-vgpu-compile-process
+
+QEMU's reims-vgpu GPU compiles large compute kernels in a separate process. libvirt's default seccomp sandbox does not let QEMU start one, and the application in the guest then gets an error instead of its kernel.
+
+- Context: 2026-12-26; reims-vgpu fbc266bd, libvirt 12.8.0
+- Evidence: with libvirt's `-sandbox on,…,spawn=deny`, a test kernel failed with `reims-vgpu-compile: Operation not permitted`; with the sandbox off, the process started
+
+## libvirtd-kills-unreadable-guest
+
+When libvirtd restarts, it takes over the guests that still run, and it kills one whose state it cannot read. QEMU's `vmapple` machine gives two drives the same device name, which libvirt does not accept. Our QEMU package has a patch for it.
+
+- Context: 2026-12-27; libvirt 12.8.0, QEMU 11.2
+- Evidence: after `systemctl restart libvirtd` the running raiden-ei was off, with `shutting down, reason=daemon` and `Duplicate block info` in the logs; with the patch it ran on through three restarts
+- Probe: `systemctl restart libvirtd` while raiden-ei runs
+
+## macos-guest-upgrade
+
+An arm64 macOS guest cannot upgrade its own system. `reims-ctl upgrade` does it from outside while the guest is off: it writes the new macOS around the guest's data. A macOS boots only with patches that were made for it. The upgrade writes new ones to `config.cpio`, beside the disk.
+
+- Context: 2026-12-27; reims-ctl 739e76a3 and 90f89769, libvirt 12.8.0
+- Evidence: copies of guests with macOS 15.6.1 and 27.3 started under libvirt with 27.3.1 and all test files after the upgrade; with the patches of 15.6.1 the upgraded one did not start. reims-ctl fbc266bd has no such command yet
+
+## macos-guest-disk-growth
+
+When macOS grows its own APFS container, it moves structures inside it, and `reims-ctl upgrade` then refuses the disk for good. The disk has to grow while the guest is off, as part of an upgrade.
+
+- Context: 2026-12-27; macOS 27.3.1, reims-ctl 739e76a3
+- Evidence: after `diskutil apfs resizeContainer` the upgrade refused a copy of raiden-ei's disk with `a container laid out another way than reims-restore's`; a copy that a patched upgrade had grown from 100 GiB to 128 GB was accepted again
+
+## macos-power-button-at-login
+
+At the login window macOS ignores the power button, but it shuts down when QEMU's guest agent asks it to. It starts its agent only when the machine has the agent's channel.
+
+- Context: 2026-12-26; arm64 macOS 27.3.1 on QEMU 11.2
+- Evidence: 75 s after `virsh shutdown --mode acpi` raiden-ei was still running; `--mode agent` turned it off in 8 s
+
+## networkmanager-profiles-after-start
+
+NixOS loads the profiles in `networking.networkmanager.ensureProfiles` only after NetworkManager has started. By then NetworkManager has given each wired interface without a profile an automatic one, and a profile that is loaded later does not take the interface over.
+
+- Context: 2026-12-26; NixOS 26.11, NetworkManager 1.58.1
+- Evidence: in a container with sandrone's configuration, `enp49s0` connected on its own and the bridge had no port; with `no-auto-default` for `enp49s0` it joined the bridge at every start
+
+## apple-account-vm-identity
+
+Apple's account services ask a macOS guest for an identity that the Secure Enclave of the host Mac signs. On another host there is none, and signing in to an Apple Account fails. The services learn that they run in a guest from `kern.hv_vmm_present` and the machine's model.
+
+- Context: 2026-12-26; arm64 macOS 27.3.1 on sandrone
+- Evidence: an Apple Account signed in on raiden-ei only after both were hidden from the nine processes that `raiden-ei.plist` lists

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Identity</key>
+	<string>Macmini9,1</string>
+	<key>Kernel</key>
+	<dict>
+		<key>VmmHide</key>
+		<array>
+			<string>adid</string>
+			<string>akd</string>
+			<string>fairplayd</string>
+			<string>fairplaydeviceidentityd</string>
+			<string>apsd</string>
+			<string>identityservicesd</string>
+			<string>imagent</string>
+			<string>callservicesd</string>
+			<string>avconferenced</string>
+		</array>
+	</dict>
+</dict>
+</plist>

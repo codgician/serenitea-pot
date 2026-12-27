@@ -1,0 +1,113 @@
+<domain type="kvm" xmlns:qemu="http://libvirt.org/schemas/domain/qemu/1.0">
+  <name>raiden-ei</name>
+  <uuid>c295ad2d-0909-49eb-bbe2-2e54d63ac269</uuid>
+  <memory unit="GiB" dumpCore="off">16</memory>
+  <memoryBacking>
+    <source type="memfd"/>
+    <access mode="shared"/>
+    <allocation mode="immediate"/>
+  </memoryBacking>
+  <!-- The Cortex-A720 cores; 2 to 5 are the small ones. -->
+  <vcpu placement="static" cpuset="0-1,6-11">6</vcpu>
+  <os>
+    <type arch="aarch64" machine="vmapple">hvm</type>
+    <loader readonly="yes" type="rom">@firmware@</loader>
+  </os>
+  <cpu mode="host-passthrough"/>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>destroy</on_crash>
+  <devices>
+    <emulator>@qemu@</emulator>
+    <disk type="file" device="disk">
+      <driver name="qemu" type="raw"/>
+      <source file="/var/lib/libvirt/images/raiden-ei/aux.img.trimmed"/>
+      <target dev="vda" bus="virtio"/>
+      <address type="virtio-mmio"/>
+    </disk>
+    <disk type="file" device="disk">
+      <driver name="qemu" type="raw" discard="unmap"/>
+      <source file="/var/lib/libvirt/images/raiden-ei/disk.img"/>
+      <target dev="vdb" bus="virtio"/>
+      <address type="virtio-mmio"/>
+    </disk>
+    <interface type="bridge">
+      <mac address="@mac@"/>
+      <source bridge="br0"/>
+      <model type="virtio"/>
+      <address type="virtio-mmio"/>
+    </interface>
+    <controller type="virtio-serial" index="0">
+      <address type="virtio-mmio"/>
+    </controller>
+    <!-- @compass macos-power-button-at-login -->
+    <channel type="unix">
+      <target type="virtio" name="org.qemu.guest_agent.0"/>
+    </channel>
+    <controller type="usb" model="none"/>
+    <graphics type="vnc" port="5900" autoport="no" listen="127.0.0.1"/>
+    <video>
+      <model type="none"/>
+    </video>
+    <audio id="1" type="none"/>
+    <memballoon model="none"/>
+  </devices>
+  <!-- The machine's identity, the firmware's view of the disks, the keyboard
+       and tablet, the GPU, and the configuration that the firmware boots with. -->
+  <qemu:commandline>
+    <qemu:arg value="-machine"/>
+    <qemu:arg value="uuid=@ecid@"/>
+    <qemu:arg value="-drive"/>
+    <qemu:arg value="file=/var/lib/libvirt/images/raiden-ei/aux.img.trimmed,if=pflash,format=raw"/>
+    <qemu:arg value="-drive"/>
+    <qemu:arg value="file=/var/lib/libvirt/images/raiden-ei/disk.img,if=pflash,format=raw"/>
+    <qemu:arg value="-device"/>
+    <qemu:arg value="qemu-xhci,id=usb,addr=0x1,p2=7,p3=7"/>
+    <qemu:arg value="-device"/>
+    <qemu:arg value="usb-kbd,bus=usb.0"/>
+    <qemu:arg value="-device"/>
+    <qemu:arg value="usb-vmapple-tablet,bus=usb.0"/>
+    <qemu:arg value="-device"/>
+    <qemu:arg value="reims-graphics-pci,id=gfx,resolution=1920x1080,addr=0x5"/>
+    <qemu:arg value="-device"/>
+    <qemu:arg value="loader,file=/var/lib/libvirt/images/raiden-ei/cache/boot.cpio,addr=0x120000000,force-raw=on"/>
+    <qemu:env name="REIMS_VGPU_WINDOW" value="0"/>
+    <qemu:env name="REIMS_VGPU_LOG" value="info"/>
+    <qemu:env name="VK_DRIVER_FILES" value="@panvk@"/>
+    <qemu:env name="LIBVA_DRIVERS_PATH" value="/run/opengl-driver/lib/dri"/>
+    <qemu:env name="LIBVA_DRIVER_NAME" value="cix"/>
+    <qemu:env name="XDG_CACHE_HOME" value="/var/lib/libvirt/images/raiden-ei/cache"/>
+  </qemu:commandline>
+  <!-- Makes PCI devices of the virtio-mmio ones above. @compass libvirt-vmapple-no-pci -->
+  <qemu:override>
+    <qemu:device alias="virtio-disk0">
+      <qemu:frontend>
+        <qemu:property name="driver" type="string" value="vmapple-virtio-blk-pci"/>
+        <qemu:property name="addr" type="string" value="0x2"/>
+        <qemu:property name="variant" type="string" value="aux"/>
+        <qemu:property name="bootindex" type="remove"/>
+      </qemu:frontend>
+    </qemu:device>
+    <qemu:device alias="virtio-disk1">
+      <qemu:frontend>
+        <qemu:property name="driver" type="string" value="vmapple-virtio-blk-pci"/>
+        <qemu:property name="addr" type="string" value="0x3"/>
+        <qemu:property name="variant" type="string" value="root"/>
+        <qemu:property name="bootindex" type="remove"/>
+      </qemu:frontend>
+    </qemu:device>
+    <qemu:device alias="net0">
+      <qemu:frontend>
+        <qemu:property name="driver" type="string" value="virtio-net-pci"/>
+        <qemu:property name="addr" type="string" value="0x4"/>
+        <qemu:property name="romfile" type="string" value=""/>
+      </qemu:frontend>
+    </qemu:device>
+    <qemu:device alias="virtio-serial0">
+      <qemu:frontend>
+        <qemu:property name="driver" type="string" value="virtio-serial-pci"/>
+        <qemu:property name="addr" type="string" value="0x6"/>
+      </qemu:frontend>
+    </qemu:device>
+  </qemu:override>
+</domain>
