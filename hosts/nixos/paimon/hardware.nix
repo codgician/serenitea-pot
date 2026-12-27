@@ -6,8 +6,8 @@
 }:
 {
   # TPM2-based ZFS root unlock
-  # Generate credential: nix run .#mkzfscreds -- --pcr-ids 0,7,12,15 zroot > zroot.cred
-  # PCR 2 (add-in card option ROMs) differs between reboots on this machine, so it is left out.
+  # Generate credential: nix run .#mkzfscreds -- zroot > zroot.cred
+  # Note: default PCRs include PCR 2 (add-in card option ROMs), so re-run after flashing NIC/GPU firmware.
   codgician.system.zfs-unlock = {
     enable = true;
     devices.zroot.credentialFile = ./zroot.cred;
@@ -36,10 +36,8 @@
     kernelModules = [
       "kvm-amd"
     ];
-    # nixpkgs leaves NET_TC_SKB_EXT off, which compiles TC flower offload
-    # (MLX5_CLS_ACT) out of the inbox mlx5 driver, so OVS hw-offload never
-    # reaches the eSwitch. Listing MLX5_CLS_ACT fails the build if it drops
-    # out again. MLX5_SF adds scalable functions.
+    # @compass paimon-inbox-mlx5
+    # @compass matching-packages-from-one-set
     kernelPackages = pkgs.linuxPackagesFor (
       pkgs.linux_7_3.override {
         structuredExtraConfig = with lib.kernel; {
@@ -64,7 +62,6 @@
       "iommu.passthrough=0"
       "amd_iommu=force_isolation"
       "amd_iommu_intr=vapic"
-      "iomem=relaxed" # todo: remove after nvidia experiment is done
     ];
 
     extraModulePackages = with config.boot.kernelPackages; [ mstflint_access ];
@@ -86,8 +83,7 @@
 
   # Specify boot-0 as the primary ESP partition
   boot.loader.efi.efiSysMountPoint = "/boot-0";
-  # Firmware boots /boot-1 first; install there too, since an activation-time copy
-  # never runs for `nixos-rebuild boot`, which auto-upgrade uses before rebooting.
+  # @compass both-esps-installed
   boot.lanzaboote.extraEfiSysMountPoints = [ "/boot-1" ];
 
   # Mount efi partitions at boot
@@ -140,8 +136,7 @@
     enable = true;
     targets = [ "0000:81:00.0" ];
     rtx4090dExperimental = true;
-    # NVIDIA loads in stage 2; keeps ~70 MB of firmware out of each initrd so
-    # two kernels fit on the 511 MB ESPs.
+    # @compass gpu-unlock-outside-initrd
     initrd = false;
   };
 
