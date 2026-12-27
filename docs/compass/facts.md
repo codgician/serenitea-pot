@@ -91,10 +91,10 @@ Several metrics of Seppia do not mean what their names suggest. The token counte
 
 ## glimmer-engine-speed
 
-On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, vLLM with the same weights 200, 690 and 1,010, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 25 turns per minute, vLLM 58 and 73, NInfer 60 to 77, and QEngine 125 to 150. Larger prompt chunks (`--itl-target-ms 300`) together with 16 restore points (`--checkpoint-slots 16`) bring Seppia to 32 with four agents and halve its slowest first tokens. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
+On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, vLLM with the same weights 200, 690 and 1,010, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 19 to 25 turns per minute, vLLM 58 and 73, NInfer 60 to 77, and QEngine 125 to 150. Larger prompt chunks (`--itl-target-ms 300`) together with 16 restore points (`--checkpoint-slots 16`) raise Seppia from 25 turns to between 32 and 37 with four agents and halve its slowest first tokens. With eight agents they bring no speed and double the slowest first tokens to 24 to 30 seconds. Neither setting helps on its own. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
 
-- Context: 2026-12-27; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5, vLLM nightly 20a55dfe, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
-- Evidence: a benchmark on paimon with fixed histories; the tuning of Seppia was measured once per setting
+- Context: 2026-12-28; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5, vLLM nightly 20a55dfe, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
+- Evidence: a benchmark on paimon with fixed histories; two runs with and without the tuning of Seppia, which differed by up to a quarter
 
 ## glimmer-engine-quality
 
