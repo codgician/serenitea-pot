@@ -11,8 +11,7 @@ in
 {
   options.codgician.services.postgresql = {
     enable = lib.mkEnableOption "PostgreSQL";
-    # null follows system.stateVersion; a new major version starts an empty cluster
-    # in its own data directory, so run upgrade-pg-cluster before switching.
+    # @compass state-versions-follow-release
     package = lib.mkPackageOption pkgs "postgresql" {
       nullable = true;
       default = null;

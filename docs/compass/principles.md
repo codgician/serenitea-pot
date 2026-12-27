@@ -27,6 +27,12 @@ Desktop machines give the same experience. When one machine has stricter needs, 
 
 ## upstream-first
 
-Use upstream software as it is. Carry a local patch only when nothing else solves the problem.
+Use upstream software as it is. Prefer options the software already offers and container images published by upstream over local patches, custom `.Containerfile` builds or activation scripts. Carry a local patch only when nothing else solves the problem.
 
 - Boundary: Hardware that upstream does not support yet may need patches, as the kernels of odette and sandrone do.
+
+## low-mental-load
+
+Make wrong states impossible by structure—one source of truth, matched package sets, and derivation by tooling—rather than shifting maintenance onto the operator through assertions, manual second copies, or "keep in sync" comments.
+
+- Boundary: Fall back to an assertion or explicit copy only when two places cannot read each other (for example Terraform and Nix, or another host when `independent-hosts` forbids cross-host evaluation), or when deriving one from the other would add more moving parts than the mistake it prevents.

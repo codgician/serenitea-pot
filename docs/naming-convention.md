@@ -13,3 +13,7 @@ Host names are named after terms from [Genshin Impact](https://genshin.hoyoverse
 - Hosts featuring non-x86 architectures (e.g. aarch64 or risc-v family) are preferred to be named after characters from [*Fontaine*](https://genshin-impact.fandom.com/wiki/Fontaine) (or *Fontainians*) or *[Descenders](https://genshin-impact.fandom.com/wiki/Descender)*.
   - Fontaine people are unique due to originating from [*Oceanid*](https://genshin-impact.fandom.com/wiki/Oceanid).
   - Descenders are also unique due to not belonging to this world.
+
+## Public service subdomains
+
+Public service subdomains under `lib.codgician.zone` also prefer terms from Genshin Impact (locations, artifacts, concepts) related to the service's role, rather than the underlying software name (`@compass genshin-subdomains`). Well-known protocol or functional labels (`auth`, `cache`, `git`, `matrix`, `turn`, `books`, `fin`, `amt`, `hass`) are kept as exceptions.

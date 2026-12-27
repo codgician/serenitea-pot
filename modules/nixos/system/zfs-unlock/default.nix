@@ -172,8 +172,7 @@ in
 
     boot.zfs.requestEncryptionCredentials = lib.mkDefault false;
 
-    # TPM2-sealed, so not secret: ship as store content rather than `boot.initrd.secrets`,
-    # whose sources are not GC roots and vanish from flake source trees.
+    # @compass nixos-initrd-secrets-not-kept @compass unlock-pcrs-in-credential
     boot.initrd.systemd.contents = lib.listToAttrs (
       map (d: {
         name = d.credPath;

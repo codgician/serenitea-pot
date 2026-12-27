@@ -1,6 +1,7 @@
 ---
 date: 2026-12-27
 facts: [glimmer-engine-quality, glimmer-engine-speed, seppia-kv-format-fallback, vllm-muse-no-constraints]
+specs: [self-hosted-model-requirements]
 depends: [packages-in-nur]
 supersedes: [qengine-on-paimon]
 ---

@@ -95,6 +95,7 @@ in
   config = lib.mkMerge [
     {
       codgician.services.nginx.reverseProxies.${serviceName} = {
+        # @compass dsh-login-handoff
         domains = [ "moongazer.${lib.codgician.zone}" ];
         # Whoever passes gets a shell as the service user.
         authelia.users = [ "codgician" ];

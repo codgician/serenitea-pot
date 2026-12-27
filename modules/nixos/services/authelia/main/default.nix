@@ -232,6 +232,7 @@ in
               discoverability = "required";
               user_verification = "required";
             };
+            # @compass authelia-without-fido-metadata
             metadata = {
               enabled = false;
               validate_entry = false;

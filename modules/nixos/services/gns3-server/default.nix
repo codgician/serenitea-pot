@@ -100,6 +100,7 @@ in
     })
 
     {
+      # @compass service-auth-via-authelia
       codgician.services.nginx.reverseProxies.gns3-server = {
         domains = [ "miliastra.${lib.codgician.zone}" ];
         authelia.groups = [ "gns3" ];

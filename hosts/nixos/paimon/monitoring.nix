@@ -56,8 +56,7 @@ in
   services.prometheus.exporters.nvidia-gpu = {
     enable = true;
     listenAddress = "127.0.0.1";
-    # The default queries all ~190 fields on every scrape. That burst of driver
-    # calls kicks paimon's GPU from P8 into P0, which it never leaves on its own.
+    # @compass nvidia-exporter-wakes-gpu
     extraFlags = [
       "--query-field-names=${
         lib.concatStringsSep "," [

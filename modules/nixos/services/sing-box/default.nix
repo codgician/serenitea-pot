@@ -103,6 +103,7 @@ in
       owner = user;
       inherit group;
       mode = "0600";
+      # @compass sops-nix-restart-starts-unit
       restartUnits = lib.optional cfg.autoStart "sing-box.service";
     });
   };

@@ -19,7 +19,7 @@ in
     }) gpuDevs;
 
     autoStart = true;
-    # Boot waits for nahida's ACME orders; the 1min default kills it mid-order and leaks challenge records.
+    # @compass lego-killed-leaves-challenge
     timeoutStartSec = "30min";
     ephemeral = true;
     privateNetwork = true;

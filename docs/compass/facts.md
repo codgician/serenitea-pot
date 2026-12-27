@@ -174,3 +174,132 @@ Apple's account services ask a macOS guest for an identity that the Secure Encla
 
 - Context: 2026-12-26; arm64 macOS 27.3.1 on sandrone
 - Evidence: an Apple Account signed in on raiden-ei only after both were hidden from the nine processes that `raiden-ei.plist` lists
+
+## rtx-4090d-no-fp4
+
+The RTX 4090 D (Ada, compute capability 8.9) has no native FP4 tensor cores. Inference engines such as vLLM and SGLang unpack NVFP4 weights to FP16 on it, so NVFP4 saves memory and bandwidth rather than compute, whereas FP8 and INT8 have hardware support.
+
+- Context: 2026-12-27; RTX 4090 D 48 GB on paimon, SGLang and vLLM
+- Evidence: SGLang's native FP4 path fails with `Invalid backend: 89` unless Marlin unpack is used; vLLM selects `MarlinNvFp4LinearKernel` for all 52 text layers
+- Probe: `nvidia-smi --query-gpu=name,compute_cap --format=csv`
+
+## nixos-upgrade-boot-skips-activation
+
+`nixos-rebuild boot` installs the boot loader without running activation scripts. With `allowReboot = true`, NixOS auto-upgrade runs `nixos-rebuild boot` first and reboots directly whenever the kernel, initrd or kernel modules changed, so anything maintained by an activation script (such as copying files to a secondary ESP) is missing on that reboot.
+
+- Context: 2026-12-27; nixpkgs 26.11 `nixos/modules/tasks/auto-upgrade.nix`
+- Evidence: `auto-upgrade.nix` runs `nixos-rebuild boot` followed by `shutdown -r +1` when booted and built kernels/initrds differ; on 2026-12-20 paimon booted generation 2066 from `/boot-1` after `nixos-rebuild boot` installed 2067 only to `/boot-0`
+
+## nixos-initrd-secrets-not-kept
+
+`boot.initrd.secrets` stores only a string path, not a Nix store GC root, and the boot loader re-copies that path for every retained generation on each rebuild. Once garbage collection removes the flake source tree it came from, every later rebuild fails. Non-secret files such as TPM2-sealed credentials must be shipped through `boot.initrd.systemd.contents`.
+
+- Context: 2026-12-27; nixpkgs 26.11 `nixos/modules/system/boot/stage-1.nix`, lanzaboote
+- Evidence: `stage-1.nix:87` converts the source with `toString source`; paimon rebuilds failed three times in September 2026 with `cp: cannot stat '/nix/store/...-source/hosts/nixos/paimon/zroot.cred'`
+
+## nvidia-exporter-wakes-gpu
+
+On paimon's modified RTX 4090 D 48 GB, querying all ~190 fields with `nvidia-smi` wakes the idle GPU from P8 (~20 W) into P0 (~47 W), and it does not return on its own. Querying only the 13 selected fields leaves it in P8.
+
+- Context: 2026-12-27; RTX 4090 D 48 GB on paimon, `prometheus-nvidia-gpu-exporter`
+- Evidence: measured on 2026-10-04: 64 scrapes of the 13-field query kept P8, while the first full-field query moved the card to P0
+- Probe: `nvidia-smi --query-gpu=pstate --format=csv`
+
+## nixpkgs-kernel-no-mlx5-tc-offload
+
+nixpkgs kernels leave `NET_TC_SKB_EXT` unset, which silently compiles `MLX5_CLS_ACT` (TC flower hardware offload) out of the inbox `mlx5` driver. SR-IOV and switchdev still work, so Open vSwitch falls back to software forwarding without an error.
+
+- Context: 2026-12-27; nixpkgs 26.11 `pkgs/os-specific/linux/kernel/common-config.nix`, ConnectX-6 Dx on paimon
+- Evidence: stock `mlx5_core.ko` lacks `mlx5e_configure_flower`; `common-config.nix` sets `MLX5_CORE_EN` without `NET_TC_SKB_EXT` or `MLX5_CLS_ACT`; paimon's overridden kernel has both `y` and offloads 28 `dp:tc` flows
+- Probe: `zgrep -E 'NET_TC_SKB_EXT|MLX5_CLS_ACT' /proc/config.gz && sudo ovs-appctl dpctl/dump-flows -m | grep -c dp:tc`
+
+## networkd-online-before-lan-address
+
+On paimon, `systemd-networkd-wait-online` runs with `--any`, so `network-online.target` is reached as soon as the management port comes up, while the LAN VF address (`192.168.0.22`) can arrive more than ten seconds later. Any service binding directly to that IP fails at boot and exhausts its restart limit.
+
+- Context: 2026-12-27; NixOS 26.11 systemd-networkd on paimon
+- Evidence: on 2026-10-28 `network-online.target` completed at 04:54:13, NATS failed five binds by 04:54:15, and `192.168.0.22` arrived at 04:54:29
+- Probe: `systemctl cat systemd-networkd-wait-online | grep -- --any`
+
+## grafana-rate-interval
+
+Grafana computes `$__rate_interval` from the Prometheus data source's configured `timeInterval`, not from each job's real scrape interval. When a shared data source sets `timeInterval: 2s` for fast inference jobs, panels querying 1-minute jobs (such as nginx) get windows with fewer than two samples and `rate()` silently returns no data unless those panels set their own `interval: "1m"`.
+
+- Context: 2026-12-27; Grafana 13.3.3 and Prometheus on paimon
+- Evidence: against `127.0.0.1:9090` over 6 h, `sum(rate(nginxlog_http_response_count_total[W]))` returned 0 points for W = 30s, 32s and 62s, and 721 points for 4m
+- Probe: `curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=count(rate(nginxlog_http_response_count_total[32s]))'`
+
+## modelscope-incomplete-mirror
+
+ModelScope is a separate model hub with its own client and cache, not a full mirror of Hugging Face. Official vendor checkpoints are usually present under the same repository name, while community derivatives (such as refusal-removed weights and direction files) often return 404.
+
+- Context: 2026-12-27; ModelScope API queried from paimon
+- Evidence: `meta-models/Muse-Glimmer-1.5-30B-{INT4,NVFP4}` returned HTTP 200 on `modelscope.cn/api/v1/models/`, whereas `satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated` and `alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction` returned 404 (both 200 on Hugging Face)
+- Probe: `curl -s -o /dev/null -w '%{http_code}\n' https://modelscope.cn/api/v1/models/satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated`
+
+## dsh-launch-token
+
+dsh's web interface always requires its own authentication: each process generates a random launch token and prints a link that sets a 30-day session cookie. Its bundled token plugin has no option for a fixed token.
+
+- Context: 2026-12-27; dsh 0.3.0-rc.5 from `llm-agents`
+- Evidence: the packaged `dsh-host-authentication-token` README and `docs/config-catalog.md` expose only cookie lifetime and logout settings
+
+## acme-reissue-and-limits
+
+NixOS hashes lego flags, key type, server and account into each certificate's state directory. Changing any of those in `modules/nixos/acme` triggers immediate reissuance of every certificate on every host, sharing Let's Encrypt's weekly duplicate-certificate rate limit of five across hosts that serve the same domain.
+
+- Context: 2026-12-27; nixpkgs 26.11 `nixos/modules/security/acme/default.nix`, lego 5
+- Evidence: `hashData` in `acme/default.nix:238`; commit `586c89a7` triggered fleet-wide reissuance on 2026-12-20 and `miliastra` hit the Let's Encrypt limit on lumine
+
+## lego-killed-leaves-challenge
+
+When lego is killed mid-challenge during a DNS-01 renewal, its `_acme-challenge` TXT records stay in Cloudflare. Retries can fail with duplicate-record errors (`81058`), and accumulated records eventually hit Cloudflare's per-name limit (`83011`) or cause Let's Encrypt to pause issuance for the domain until manually unpaused.
+
+- Context: 2026-12-20; lego with Cloudflare DNS-01 on nahida and paimon
+- Evidence: error `81058` on 2026-10-01 after a killed unit; error `83011` on 2026-12-20 with 416 leftover `_acme-challenge` TXT records deleted across affected domains
+
+## sops-nix-restart-starts-unit
+
+Under sops-nix's default activation-script mode (`useSystemdActivation = false`), `restartUnits` writes to `/run/nixos/activation-restart-list`, which `switch-to-configuration` starts even if the unit was previously inactive. Services with `autoStart = false` (such as sing-box on odette) must pass an empty `restartUnits` list so a secret update does not start them.
+
+- Context: 2026-12-27; pinned sops-nix `031cadb3` and nixpkgs 26.11 `switch-to-configuration-ng`
+- Evidence: `sops-install-secrets/main.go` writes `/run/nixos/activation-restart-list` (using `try-restart` only under systemd activation), and `switch-to-configuration-ng/src/main.rs:2284` starts inactive units from that list
+- Probe: `nix eval .#nixosConfigurations.odette.config.sops.useSystemdActivation`
+
+## connectx6-health-error-at-boot
+
+On paimon, the ConnectX-6 Dx logs `firmware internal error` during switchdev setup seconds after boot, before any virtual function exists, and `devlink health` stays in `state error` until the next boot. Hardware offload and SR-IOV guests continue working normally, so that health state alone does not diagnose a network outage.
+
+- Context: 2026-12-27; ConnectX-6 Dx firmware 22.51.2014 on Linux 7.3.10 (also seen on 22.49.1014)
+- Evidence: logged on 2026-12-24 05:07:04 during switchdev init; since then zhongli and guoba passed over 40 million packets and OVS offloads 28 `dp:tc` flows
+- Probe: `sudo devlink health show pci/0000:c1:00.0 reporter fw`
+
+## home-manager-conflict-stops-activation
+
+Home Manager checks every target file before linking any. A single existing unmanaged file aborts the entire user activation, leaving unrelated files (such as `.zshrc`) missing or stale.
+
+- Context: 2026-12-27; pinned Home Manager on nahida (persistent `/home`, impermanent root)
+- Evidence: `modules/files/check-link-targets.sh` collects every clobber error before linking and skips paths with `force = true`; hit twice on nahida (`.config/gh/config.yml` in August 2026 and `.copilot/settings.json` in September 2026), both surfacing as a missing zsh config
+- Probe: `journalctl -b -u home-manager-codgi.service`
+
+## gns3-console-ws-unauthenticated
+
+GNS3 Server 2.2 exempts device console WebSocket routes (`/console/ws` and `/console/auto_start_console`) from HTTP Basic Auth even when `auth.enable = true` is configured, leaving guest consoles open to anyone who can reach the HTTP port directly.
+
+- Context: 2026-08-29; GNS3 Server 2.2.x in nixpkgs
+- Evidence: observed in `gns3-server` WebSocket route decorators during `01a0f56b`, where `allow_unauthenticated` bypasses Basic Auth on console endpoints
+
+## authelia-mds3-blocks-startup
+
+In Authelia 4.39, enabling WebAuthn FIDO metadata (`metadata.enabled = true`) fetches and validates the FIDO Alliance MDS3 blob during `StartupCheck()`. Even with `cache_policy: relaxed`, a missing, expired, or invalidly signed blob causes Authelia to abort startup rather than degrading gracefully, taking down SSO for the entire fleet.
+
+- Context: 2026-12-27; Authelia 4.39.28 `internal/webauthn/metadata.go`
+- Evidence: upstream `StartupCheck()` returns fatal error on cache miss, `p.update.Before(now)` expiry, or certificate validation failure (hit on 2026-08-27 when FIDO Alliance MDS3 served a revoked certificate chain, breaking Authelia startup on paimon)
+
+## sandrone-lacks-ras-reporting
+
+sandrone (Radxa Orion O6, CIX CP8180 / Sky1) has non-ECC LPDDR5 memory with no EDAC memory controller driver, no ACPI APEI/GHES/HEST/BERT error tables, and no ARMv8.2 RAS CPU feature (`ras` absent from `/proc/cpuinfo`). Only PCIe AER capability bits exist on its Cadence root ports, and error reporting is disabled in `DevCtl`.
+
+- Context: 2026-12-27; sandrone on Linux 7.3.11
+- Evidence: `/sys/devices/system/edac/mc/` has no `mc*` directories, `/sys/firmware/acpi/tables/` contains no APEI/HEST/BERT/ERST tables, `/proc/cpuinfo` `Features` lacks `ras`, and `dmesg` shows no EDAC/APEI/AER events
+- Probe: `ssh sandrone.lan 'ls /sys/devices/system/edac/mc/ /sys/firmware/acpi/tables/ && grep -m1 Features /proc/cpuinfo'`
