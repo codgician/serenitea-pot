@@ -100,9 +100,3 @@ running in RAM and recover RW before resetting or removing power.
 
 Implementation follows upstream [EC host commands](https://chromium.googlesource.com/chromiumos/platform/ec/+/refs/heads/ec-legacy/util/ectool.cc)
 and [MrChromebox's firmware data preservation](https://github.com/MrChromebox/scripts/blob/main/firmware.sh).
-
-Run the simulated EC/coreboot updates and failure-handling checks with:
-
-```sh
-nix build .#checks.x86_64-linux.redrix-flash
-```
