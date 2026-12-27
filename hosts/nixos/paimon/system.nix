@@ -63,9 +63,8 @@
         cacheDir = "/xpool/llm/llm-cache";
       };
 
-      # @compass qengine-on-paimon
       qengine = {
-        enable = true;
+        enable = false;
         dataDir = "/xpool/llm/qengine";
         model = "meta-models/Muse-Glimmer-1.5-30B-INT4";
         refusalDirection = pkgs.fetchurl {
@@ -75,8 +74,9 @@
         idleSessionMemory = 32;
       };
 
+      # @compass glimmer-quality-first
       seppia = {
-        enable = false;
+        enable = true;
         dataDir = "/xpool/llm/seppia";
         model = "satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated";
         drafter = "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant";

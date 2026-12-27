@@ -91,17 +91,24 @@ Several metrics of Seppia do not mean what their names suggest. The token counte
 
 ## glimmer-engine-speed
 
-On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 25 turns per minute, NInfer 60 to 77, and QEngine 125 to 150. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
+On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, vLLM with the same weights 200, 690 and 1,010, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 25 turns per minute, vLLM 58 and 73, NInfer 60 to 77, and QEngine 125 to 150. Larger prompt chunks (`--itl-target-ms 300`) together with 16 restore points (`--checkpoint-slots 16`) bring Seppia to 32 with four agents and halve its slowest first tokens. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
 
-- Context: 2026-12-26; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
-- Evidence: a benchmark on paimon with fixed histories
+- Context: 2026-12-27; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5, vLLM nightly 20a55dfe, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
+- Evidence: a benchmark on paimon with fixed histories; the tuning of Seppia was measured once per setting
 
 ## glimmer-engine-quality
 
-For Muse Glimmer 1.5 30B, Seppia with the NVFP4 weights and QEngine with INT4 answer single questions equally well, including research mathematics, hard programming contests and questions about long texts. In long agent runs QEngine is slightly weaker. Of 83 bugs in open-source projects, Seppia fixed 65 within 80 turns, while QEngine fixed 57 on average within 80 turns and 61 within 200. The first gap is hardly chance; the second may be. The prefix cache of QEngine is not the cause, since the same tokens give the same reply with and without it, and the removal of refusals explains at most a small part: without it, QEngine fixed 60 within 80 turns. The reasoning effort matters more than the engine: at `medium`, QEngine fixed only 48 within 200 turns, against 59 at `high` and 64 and 59 at `xhigh`.
+For Muse Glimmer 1.5 30B, Seppia with the NVFP4 weights and QEngine with INT4 answer single questions equally well, including research mathematics, hard programming contests and questions about long texts. In long agent runs Seppia is probably slightly better. Of 83 bugs in open-source projects, with at most 80 turns each, it fixed 65 and 61 in two rounds. QEngine fixed 59, 56 and 57, or 59 and 61 without the removal of refusals. vLLM fixed 56 with the very weights that Seppia uses, so INT4 does not explain the difference, and its cause is unknown. Prompts, sampling and the prefix cache of QEngine are ruled out. Rounds of the same setup differ by several bugs, so a single one cannot rank two engines. The reasoning effort matters more than the engine: with at most 200 turns, QEngine fixed 48 at `medium`, 59 at `high`, and 64 and 59 at `xhigh`.
 
-- Context: 2026-12-27; RTX 4090 D 48 GB; Seppia 0.8.5, one round at effort `high`; QEngine 2.7.0, one to three rounds per setting; refusals removed in both unless noted
-- Evidence: tasks of SWE-bench Verified in an agent loop on paimon, judged by the tests of each project; 329 questions from AIME, HMMT, arXivMath, LiveCodeBench and LongBench v2, of which Seppia answered 253 and QEngine 268, or 251 and 249 without the answers that a length limit cut short; 40 conversations of 12 turns, repeated after a restart without cached history
+- Context: 2026-12-27; RTX 4090 D 48 GB; Seppia 0.8.5, QEngine 2.7.0, vLLM nightly 20a55dfe; effort `high` and refusals removed in each unless noted
+- Evidence: tasks of SWE-bench Verified in an agent loop on paimon, judged by the tests of each project; the lead of Seppia's two rounds over QEngine's three, or over vLLM's one, would arise by chance in 2 % of cases, that of its second round alone in 26 %; 329 questions from AIME, HMMT, arXivMath, LiveCodeBench and LongBench v2, of which Seppia answered 253 and QEngine 268, or 251 and 249 without the answers that a length limit cut short
+
+## vllm-muse-no-constraints
+
+vLLM does not constrain the output of Muse models. It treats a `tool_choice` of `required` or of a named tool like `auto`, and ignores a JSON schema in `response_format`, without an error in either case. Seppia and QEngine enforce both.
+
+- Context: 2026-12-27; vLLM nightly 20a55dfe with the `muse` parsers, Muse Glimmer 1.5 30B
+- Evidence: plain text came back for all three request types; <https://github.com/vllm-project/vllm/issues/75779> and <https://github.com/vllm-project/vllm/pull/77307> are open
 
 ## libvirt-vmapple-no-pci
 

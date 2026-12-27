@@ -1,5 +1,5 @@
 {
-  defaultThinkingLevel = "medium";
+  defaultThinkingLevel = "xhigh";
   enabledModels = [ "dendro/muse-glimmer-1.5-30b" ];
   cycleOrder = [ "default" ];
   modelRoles = {

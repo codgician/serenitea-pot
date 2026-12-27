@@ -67,6 +67,7 @@ in
       ];
       # `hf download` prints the path of the snapshot, the cached one when the
       # Hub is unreachable. KV format: @compass seppia-kv-format-fallback
+      # Prompt chunks and restore points: @compass glimmer-engine-speed
       script = ''
         model=$(hf download --quiet ${lib.escapeShellArg cfg.model})
         drafter=$(hf download --quiet ${lib.escapeShellArg cfg.drafter})
@@ -76,6 +77,7 @@ in
           --ctx ${toString cfg.contextLength} \
           --quant kv=fp8 \
           --kv-disk auto \
+          --itl-target-ms 300 --checkpoint-slots 16 \
           --host 0.0.0.0 --port ${toString port} \
           --admin-port ${toString adminPort} \
           --api-key-file "$CREDENTIALS_DIRECTORY/api-key" \

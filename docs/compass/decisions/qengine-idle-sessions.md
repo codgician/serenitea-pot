@@ -1,6 +1,5 @@
 ---
 date: 2026-12-26
-depends: [qengine-on-paimon]
 ---
 
 # qengine-idle-sessions

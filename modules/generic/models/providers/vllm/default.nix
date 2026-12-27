@@ -25,7 +25,7 @@ in
         extraParams.api_base = spec.apiBase;
       } name spec;
     models."muse-glimmer-1.5-30b" = {
-      # QEngine on paimon
+      # Seppia on paimon
       apiBase = "http://192.168.0.22:8003/v1";
       # @compass agent-window-below-server
       contextWindow = 524288;
@@ -38,7 +38,7 @@ in
         "vision"
         "reasoning"
       ];
-      path = "Muse-Glimmer-1.5-30B-INT4";
+      path = "Muse-Glimmer-1.5-30B-NVFP4-Abliterated";
       reasoningEfforts = [
         "low"
         "medium"
