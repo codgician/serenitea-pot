@@ -91,10 +91,17 @@ Several metrics of Seppia do not mean what their names suggest. The token counte
 
 ## glimmer-engine-speed
 
-On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed but not measurably in quality. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 25 turns per minute, NInfer 60 to 77, and QEngine 125 to 150. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
+On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 25 turns per minute, NInfer 60 to 77, and QEngine 125 to 150. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
 
 - Context: 2026-12-26; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
-- Evidence: a benchmark on paimon with fixed histories; Seppia and QEngine solved 235 and 240 of 262 MATH problems, 155 and 158 of 164 HumanEval+ problems, 287 and 286 of 288 exact tool calls, and copied 62 of 64 files exactly from histories of about 50,000 tokens
+- Evidence: a benchmark on paimon with fixed histories
+
+## glimmer-engine-quality
+
+For Muse Glimmer 1.5 30B, Seppia with the NVFP4 weights and QEngine with INT4 answer single questions equally well, including research mathematics, hard programming contests and questions about long texts. In long agent runs QEngine is slightly weaker. Of 83 bugs in open-source projects, Seppia fixed 65 within 80 turns, while QEngine fixed 57 on average within 80 turns and 61 within 200. The first gap is hardly chance; the second may be. The prefix cache of QEngine is not the cause, since the same tokens give the same reply with and without it, and the removal of refusals explains at most a small part: without it, QEngine fixed 60 within 80 turns. The reasoning effort matters more than the engine: at `medium`, QEngine fixed only 48 within 200 turns, against 59 at `high` and 64 and 59 at `xhigh`.
+
+- Context: 2026-12-27; RTX 4090 D 48 GB; Seppia 0.8.5, one round at effort `high`; QEngine 2.7.0, one to three rounds per setting; refusals removed in both unless noted
+- Evidence: tasks of SWE-bench Verified in an agent loop on paimon, judged by the tests of each project; 329 questions from AIME, HMMT, arXivMath, LiveCodeBench and LongBench v2, of which Seppia answered 253 and QEngine 268, or 251 and 249 without the answers that a length limit cut short; 40 conversations of 12 turns, repeated after a restart without cached history
 
 ## libvirt-vmapple-no-pci
 
