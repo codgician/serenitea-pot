@@ -59,7 +59,7 @@ in
 
   virtualisation.libvirtd.qemu = {
     runAsRoot = false;
-    # The devices are the GPU, its shared memory and the video decoder.
+    # The devices are the GPU, its shared memory, and the video decoder and encoder.
     # @compass reims-vgpu-compile-process
     verbatimConfig = ''
       seccomp_sandbox = 0
@@ -68,7 +68,7 @@ in
         "/dev/random", "/dev/urandom",
         "/dev/ptmx", "/dev/kvm",
         "/dev/dri/renderD128", "/dev/udmabuf",
-        "/dev/dma_heap/system", "/dev/video0"
+        "/dev/dma_heap/system", "/dev/video0", "/dev/video1"
       ]
     '';
   };
