@@ -13,11 +13,11 @@ in
       enable = true;
       dates = "04:30";
       operation = "switch";
-      randomizedDelaySec = "1h";
+      randomizedDelaySec = "30min";
       allowReboot = true;
       rebootWindow = {
         lower = "04:30";
-        upper = "05:30";
+        upper = "06:30";
       };
     };
   };

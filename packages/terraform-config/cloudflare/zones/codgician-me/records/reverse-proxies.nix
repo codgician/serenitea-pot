@@ -28,7 +28,6 @@ let
     "saw"
     "simulanka"
     "vanarana"
-    "vision"
     "voice"
   ];
 in

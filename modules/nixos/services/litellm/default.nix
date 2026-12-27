@@ -99,7 +99,6 @@ let
   # Environment variables
   environment = {
     "PYTHONPATH" = hooksPath;
-    # Require pending PR: https://github.com/BerriAI/litellm/pull/34889
     "GITHUB_COPILOT_CLIENT_ID" = "Ov23li8tweQw6odWQebz";
     "GITHUB_COPILOT_USER_AGENT" = "opencode/${pkgs.llm-agents.opencode.version}";
     "GITHUB_COPILOT_INTEGRATION_ID" = "";
@@ -201,6 +200,7 @@ in
 
     image = lib.mkOption {
       type = lib.types.str;
+      # @compass litellm-from-own-fork
       default = "ghcr.io/codgician/litellm:my";
       description = "Container image used by the `container` backend.";
     };

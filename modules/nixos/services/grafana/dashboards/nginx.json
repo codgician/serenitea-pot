@@ -112,7 +112,8 @@
         }
       ],
       "title": "NGINX",
-      "type": "stat"
+      "type": "stat",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -198,7 +199,8 @@
         }
       ],
       "title": "Access-log telemetry",
-      "type": "stat"
+      "type": "stat",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -265,7 +267,8 @@
         }
       ],
       "title": "Request rate",
-      "type": "stat"
+      "type": "stat",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -340,7 +343,8 @@
         }
       ],
       "title": "5xx ratio",
-      "type": "stat"
+      "type": "stat",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -415,7 +419,8 @@
         }
       ],
       "title": "P95 request latency",
-      "type": "stat"
+      "type": "stat",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -482,7 +487,8 @@
         }
       ],
       "title": "Active connections",
-      "type": "stat"
+      "type": "stat",
+      "interval": "1m"
     },
     {
       "collapsed": false,
@@ -630,7 +636,8 @@
         }
       ],
       "title": "Request rate by response class",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -729,7 +736,8 @@
         }
       ],
       "title": "Request rate by method",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -840,7 +848,8 @@
         }
       ],
       "title": "Bandwidth",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -951,7 +960,8 @@
         }
       ],
       "title": "Stub-status traffic",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "collapsed": false,
@@ -1099,7 +1109,8 @@
         }
       ],
       "title": "Request latency percentiles",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -1234,7 +1245,8 @@
         }
       ],
       "title": "Upstream latency percentiles",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "collapsed": false,
@@ -1378,7 +1390,8 @@
         }
       ],
       "title": "Error response ratios",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -1477,7 +1490,8 @@
         }
       ],
       "title": "Response rate by status code",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "collapsed": false,
@@ -1626,7 +1640,8 @@
         }
       ],
       "title": "Connection states",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -1737,7 +1752,8 @@
         }
       ],
       "title": "Connection handling rate",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "collapsed": false,
@@ -1862,7 +1878,8 @@
         }
       ],
       "title": "Scrape health",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -1961,7 +1978,8 @@
         }
       ],
       "title": "Scrape duration",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "datasource": {
@@ -2064,7 +2082,8 @@
         }
       ],
       "title": "Access-log parse errors",
-      "type": "timeseries"
+      "type": "timeseries",
+      "interval": "1m"
     },
     {
       "collapsed": false,
@@ -2219,7 +2238,8 @@
         }
       ],
       "title": "Server metric detail list",
-      "type": "table"
+      "type": "table",
+      "interval": "1m"
     },
     {
       "collapsed": false,

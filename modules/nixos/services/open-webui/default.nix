@@ -228,7 +228,6 @@ let
     RAG_EMBEDDING_MODEL = cfg.embedding.model;
     SENTENCE_TRANSFORMERS_HOME = "${cfg.stateDir}/cache/embedding/models";
     RAG_EMBEDDING_MODEL_AUTO_UPDATE = "False";
-    # RAG_OPENAI_API_KEY provided in env
     RAG_TOP_K = "5";
     RAG_TOP_K_RERANKER = "5";
     RAG_RELEVANCE_THRESHOLD = "0.3";
@@ -492,13 +491,15 @@ in
         environmentFile = config.sops.templates."open-webui-env".path;
       };
 
-      sops.secrets = lib.genAttrs [
-        "open-webui-secret-key"
-        "exa-api-key"
-        "open-webui-oauth-client-secret"
-        "litellm-akasha-api-key"
-        "vllm-api-key"
-      ] (_: { });
+      sops.secrets = lib.genAttrs (
+        [
+          "open-webui-secret-key"
+          "exa-api-key"
+          "open-webui-oauth-client-secret"
+          "litellm-akasha-api-key"
+        ]
+        ++ lib.optional (cfg.embedding.engine == "vllm") "vllm-api-key"
+      ) (_: { });
 
       sops.templates."open-webui-env" = {
         restartUnits = [ "open-webui.service" ];
@@ -506,12 +507,13 @@ in
           WEBUI_SECRET_KEY=${config.sops.placeholder."open-webui-secret-key"}
           EXA_API_KEY=${config.sops.placeholder."exa-api-key"}
           OAUTH_CLIENT_SECRET=${config.sops.placeholder."open-webui-oauth-client-secret"}
-          OPENAI_API_BASE_URLS="https://dendro.${lib.codgician.zone}/v1;http://127.0.0.1:8000/v1"
-          OPENAI_API_KEYS="${config.sops.placeholder."litellm-akasha-api-key"};${
-            config.sops.placeholder."vllm-api-key"
-          }"
-          RAG_OPENAI_API_KEY=${config.sops.placeholder."vllm-api-key"}
-          IMAGES_OPENAI_API_BASE_URL="https://dendro.${lib.codgician.zone}/v1"
+          OPENAI_API_BASE_URLS="https://dendro.${lib.codgician.zone}/v1"
+          OPENAI_API_KEYS="${config.sops.placeholder."litellm-akasha-api-key"}"
+          ${
+            lib.optionalString (cfg.embedding.engine == "vllm") ''
+              RAG_OPENAI_API_KEY=${config.sops.placeholder."vllm-api-key"}
+            ''
+          }IMAGES_OPENAI_API_BASE_URL="https://dendro.${lib.codgician.zone}/v1"
           IMAGES_OPENAI_API_KEY=${config.sops.placeholder."litellm-akasha-api-key"}
           IMAGES_EDIT_OPENAI_API_BASE_URL="https://dendro.${lib.codgician.zone}/v1"
           IMAGES_EDIT_OPENAI_API_KEY=${config.sops.placeholder."litellm-akasha-api-key"}
