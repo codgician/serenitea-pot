@@ -90,6 +90,9 @@ in
     };
     services.pulseaudio.enable = lib.mkIf cfg.audio.enable false;
 
+    # @compass dependencies-retry-at-runtime
+    systemd.settings.Manager.DefaultRestartSec = "5s";
+
     # Enable resolved
     services.resolved = {
       enable = true;

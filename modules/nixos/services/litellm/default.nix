@@ -10,6 +10,9 @@ let
   group = serviceName;
   uid = config.users.users.${user}.uid;
   cfg = config.codgician.services.litellm;
+  # The backend decides which unit runs the proxy.
+  unit = if isContainer then "podman-${serviceName}" else serviceName;
+  db = config.codgician.services.postgresql.databases.${serviceName}.result;
   authelia = config.codgician.services.authelia.instances.main.url;
   domain = "dendro.${lib.codgician.zone}";
   types = lib.types;
@@ -89,7 +92,7 @@ let
   };
 
   # The container reaches Redis and PostgreSQL through sockets mounted from the host.
-  redisSocketPath = "/run/redis-${serviceName}/redis.sock";
+  redisSocketPath = config.codgician.services.redis.instances.${serviceName}.result.socket;
 
   # Where the hooks and the token directories are, as the server sees them
   isContainer = cfg.backend == "container";
@@ -117,15 +120,15 @@ let
     GOOGLE_AI_PLAN_USER_AGENT = "openclaw/${pkgs.llm-agents.openclaw.version}";
   }
   // lib.optionalAttrs cfg.adminUi.enable {
-    PGHOST = cfg.adminUi.dbHost; # Hack for prisma to connect postgres with unix socket
+    PGHOST = db.host; # Hack for prisma to connect postgres with unix socket
     # Prisma reads the socket from `?host=`; litellm's psycopg migration lock strips
     # that param, so also encode the socket dir as the URI host for libpq.
-    DATABASE_URL = "postgres://${user}@${
-      builtins.replaceStrings [ "/" ] [ "%2F" ] cfg.adminUi.dbHost
-    }/${cfg.adminUi.dbName}?host=${cfg.adminUi.dbHost}";
+    DATABASE_URL = "postgres://${db.username}@${
+      builtins.replaceStrings [ "/" ] [ "%2F" ] db.host
+    }/${db.database}?host=${db.host}";
   }
   // lib.optionalAttrs cfg.adminUi.authelia.enable {
-    PROXY_BASE_URL = "https://${domain}";
+    PROXY_BASE_URL = cfg.url;
     GENERIC_CLIENT_ID = "dendro";
     # GENERIC_CLIENT_SECRET in environment file
     GENERIC_AUTHORIZATION_ENDPOINT = "${authelia}/api/oidc/authorization";
@@ -184,18 +187,13 @@ in
       enable = lib.mkEnableOption "${serviceName} Admin UI";
 
       authelia.enable = lib.mkEnableOption "Authelia";
+    };
 
-      dbName = lib.mkOption {
-        type = types.str;
-        default = "litellm";
-        description = "Database name for ${serviceName} Admin UI.";
-      };
-
-      dbHost = lib.mkOption {
-        type = types.str;
-        default = "/run/postgresql";
-        description = "Database host for ${serviceName} Admin UI.";
-      };
+    url = lib.mkOption {
+      type = types.str;
+      default = "https://${domain}";
+      readOnly = true;
+      description = "Where every host reaches ${serviceName}.";
     };
 
     image = lib.mkOption {
@@ -214,11 +212,9 @@ in
       # Ensure litellm user is created
       codgician.users.${serviceName}.enable = true;
 
-      # Set up Redis (use litellm user/group for socket access)
-      services.redis.servers.${serviceName} = {
-        enable = true;
-        inherit user group;
-        unixSocketPerm = 660;
+      codgician.services.redis.instances.${serviceName}.request = {
+        units = [ unit ];
+        inherit user;
       };
 
       # Make Redis runtime directory traversable for container with user namespace
@@ -292,8 +288,6 @@ in
         DynamicUser = lib.mkForce false;
         User = user;
         Group = group;
-        # Ensure access to Redis socket
-        SupplementaryGroups = [ config.services.redis.servers.${serviceName}.group ];
       };
 
       sops.templates."litellm-env".restartUnits = [ "litellm.service" ];
@@ -325,16 +319,8 @@ in
         environment.XDG_RUNTIME_DIR = "/run/user/${builtins.toString uid}";
         # `pull = "newer"` on a floating tag leaves the previous image untagged.
         serviceConfig.ExecStartPost = "-${lib.getExe config.virtualisation.podman.package} image prune -f";
-        requires = [
-          "user@${builtins.toString uid}.service"
-          "redis-${serviceName}.service"
-        ]
-        ++ lib.optional cfg.adminUi.enable "postgresql.service";
-        after = [
-          "user@${builtins.toString uid}.service"
-          "redis-${serviceName}.service"
-        ]
-        ++ lib.optional cfg.adminUi.enable "postgresql.service";
+        requires = [ "user@${builtins.toString uid}.service" ];
+        after = [ "user@${builtins.toString uid}.service" ];
       };
 
       virtualisation.oci-containers.containers.${serviceName} = {
@@ -350,9 +336,9 @@ in
           "${hooksDir}/claude_oauth_hook.py:/claude_oauth_hook.py:ro"
           "${hooksDir}/google_ai_plan_provider.py:/google_ai_plan_provider.py:ro"
           "${cfg.stateDir}:/config"
-          "/run/redis-${serviceName}:/run/redis-${serviceName}:ro"
+          "${dirOf redisSocketPath}:${dirOf redisSocketPath}:ro"
         ]
-        ++ lib.optional cfg.adminUi.enable "${cfg.adminUi.dbHost}:${cfg.adminUi.dbHost}:ro";
+        ++ lib.optional cfg.adminUi.enable "${db.host}:${db.host}:ro";
         extraOptions = [
           "--net=host"
           # Keep the host identity for state and Unix-socket peer credentials.
@@ -372,16 +358,7 @@ in
 
     # PostgreSQL backs the Admin UI
     (lib.mkIf (cfg.enable && cfg.adminUi.enable) {
-      codgician.services.postgresql.enable = true;
-      services.postgresql = {
-        ensureDatabases = [ cfg.adminUi.dbName ];
-        ensureUsers = [
-          {
-            name = "litellm";
-            ensureDBOwnership = true;
-          }
-        ];
-      };
+      codgician.services.postgresql.databases.${serviceName}.request.units = [ unit ];
     })
 
     {

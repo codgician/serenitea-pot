@@ -36,3 +36,15 @@ Use upstream software as it is. Prefer options the software already offers and c
 Make wrong states impossible by structure—one source of truth, matched package sets, and derivation by tooling—rather than shifting maintenance onto the operator through assertions, manual second copies, or "keep in sync" comments.
 
 - Boundary: Fall back to an assertion or explicit copy only when two places cannot read each other (for example Terraform and Nix, or another host when `independent-hosts` forbids cross-host evaluation), or when deriving one from the other would add more moving parts than the mistake it prevents.
+
+## explicit-dependencies
+
+When one part needs another, the configuration says so where tooling can read it: a service its database, a site its login, a host the service it uses on another host. A path, a name or an address on its own does not say it. How the other part is reached, what waits for it and what is checked when it is gone all follow from the declaration.
+
+- Boundary: The side that needs something declares it, and only where something is derived from the declaration or checked against it. What nixpkgs already connects is not declared again.
+
+## recover-or-report
+
+A service gets over passing trouble by itself, and trouble that does not pass reaches the operator. Prefer a design that carries on after a reboot or a late dependency to one that needs someone to step in, and never trade a visible failure for a silent one.
+
+- Boundary: Not at the price of lost data or wrong answers. Then a service stops instead of carrying on.

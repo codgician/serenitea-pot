@@ -17,4 +17,22 @@
         gid = lib.mkIf (gid != null) gid;
       };
     };
+
+  # `systemd.services` of the units that connect to the unit `dep`.
+  # @compass dependencies-retry-at-runtime
+  mkUnitDependency =
+    dep: units:
+    lib.genAttrs units (_: {
+      wants = [ dep ];
+      after = [ dep ];
+      serviceConfig.Restart = lib.mkDefault "on-failure";
+    });
+
+  # A misspelled unit would otherwise become an empty service of that name.
+  mkUnitAssertions =
+    config: option: units:
+    map (unit: {
+      assertion = config.systemd.services.${unit}.serviceConfig ? ExecStart;
+      message = "${option}: there is no service \"${unit}\".";
+    }) units;
 }

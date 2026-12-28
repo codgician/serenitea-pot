@@ -20,8 +20,8 @@ let
   mcpoCfg = config.codgician.services.mcpo;
   ollamaUrl = "http://${ollamaCfg.host}:${builtins.toString ollamaCfg.port}";
   ollamaEmbeddingModel = "hf.co/Qwen/Qwen3-Embedding-4B-GGUF:Q4_K_M";
-  pgDbName = "open-webui";
-  pgDbHost = "/run/postgresql";
+  litellmUrl = config.codgician.services.litellm.url;
+  db = config.codgician.services.postgresql.databases.${serviceName}.result;
 
   # Branding
   appIcon =
@@ -234,12 +234,16 @@ let
     # Redis
     ENABLE_WEBSOCKET_SUPPORT = "True";
     WEBSOCKET_MANAGER = "redis";
-    WEBSOCKET_REDIS_URL = "unix://${config.services.redis.servers.open-webui.unixSocket}";
+    WEBSOCKET_REDIS_URL = "unix://${
+      config.codgician.services.redis.instances.${serviceName}.result.socket
+    }";
     # Room channels call AsyncRedisManager._get_redis_module_and_error, gone since
     # python-socketio 5.17; with it the pubsub thread spins and the server never binds.
     WEBSOCKET_REDIS_ROOM_CHANNELS = "False";
     # Database
-    DATABASE_URL = lib.mkIf (cfg.database == "postgresql") "postgresql:///${pgDbName}?host=${pgDbHost}";
+    DATABASE_URL = lib.mkIf (
+      cfg.database == "postgresql"
+    ) "postgresql:///${db.database}?host=${db.host}";
     # Vector Database
     VECTOR_DB = lib.mkIf (cfg.database == "postgresql") "pgvector";
     # Image generation (OpenAI-compatible engine via LiteLLM)
@@ -454,11 +458,7 @@ in
       codgician.services.nginx.reverseProxies.open-webui.proxyPass =
         "http://${cfg.host}:${toString cfg.port}";
 
-      # Set up Redis
-      services.redis.servers.${serviceName} = {
-        enable = true;
-        unixSocketPerm = 660;
-      };
+      codgician.services.redis.instances.${serviceName}.request.units = [ serviceName ];
 
       # Ensure state directory exists (for custom paths)
       systemd.tmpfiles.rules = lib.mkIf (cfg.stateDir != defaultStateDir) [
@@ -507,26 +507,21 @@ in
           WEBUI_SECRET_KEY=${config.sops.placeholder."open-webui-secret-key"}
           EXA_API_KEY=${config.sops.placeholder."exa-api-key"}
           OAUTH_CLIENT_SECRET=${config.sops.placeholder."open-webui-oauth-client-secret"}
-          OPENAI_API_BASE_URLS="https://dendro.${lib.codgician.zone}/v1"
+          OPENAI_API_BASE_URLS="${litellmUrl}/v1"
           OPENAI_API_KEYS="${config.sops.placeholder."litellm-akasha-api-key"}"
           ${
             lib.optionalString (cfg.embedding.engine == "vllm") ''
               RAG_OPENAI_API_KEY=${config.sops.placeholder."vllm-api-key"}
             ''
-          }IMAGES_OPENAI_API_BASE_URL="https://dendro.${lib.codgician.zone}/v1"
+          }IMAGES_OPENAI_API_BASE_URL="${litellmUrl}/v1"
           IMAGES_OPENAI_API_KEY=${config.sops.placeholder."litellm-akasha-api-key"}
-          IMAGES_EDIT_OPENAI_API_BASE_URL="https://dendro.${lib.codgician.zone}/v1"
+          IMAGES_EDIT_OPENAI_API_BASE_URL="${litellmUrl}/v1"
           IMAGES_EDIT_OPENAI_API_KEY=${config.sops.placeholder."litellm-akasha-api-key"}
         '';
       };
 
       systemd.services.open-webui = {
         serviceConfig = {
-          SupplementaryGroups = [
-            # Ensure access to Redis
-            config.services.redis.servers.open-webui.group
-          ];
-
           # Disable dynamic user
           DynamicUser = lib.mkForce false;
           User = serviceName;
@@ -537,7 +532,7 @@ in
 
     # PostgreSQL
     (lib.mkIf (cfg.enable && cfg.database == "postgresql") {
-      codgician.services.postgresql.enable = true;
+      codgician.services.postgresql.databases.${serviceName}.request.units = [ serviceName ];
       services.postgresql = {
         extensions =
           ps: with ps; [
@@ -549,13 +544,6 @@ in
               };
             }))
           ];
-        ensureDatabases = [ pgDbName ];
-        ensureUsers = [
-          {
-            name = serviceName;
-            ensureDBOwnership = true;
-          }
-        ];
       };
     })
 

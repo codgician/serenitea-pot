@@ -8,6 +8,7 @@ let
   name = "main";
   serviceName = "authelia-${name}";
   cfg = config.codgician.services.authelia.instances.${name};
+  db = config.codgician.services.postgresql.databases.${serviceName}.result;
   types = lib.types;
   inherit (lib.codgician) zone;
   inherit (config.codgician.services.postfix) sender;
@@ -129,15 +130,14 @@ in
               }
             ];
             redis = {
-              host = config.services.redis.servers.${serviceName}.unixSocket;
+              host = config.codgician.services.redis.instances.${serviceName}.result.socket;
             };
           };
 
           storage = {
             postgres = lib.mkIf (cfg.database == "postgresql") {
-              address = "unix:///run/postgresql";
-              database = "authelia-${name}";
-              username = "authelia-${name}";
+              address = "unix://${db.host}";
+              inherit (db) database username;
             };
           };
 
@@ -259,11 +259,9 @@ in
       # Add nginx to authelia group for socket access
       users.groups.${cfg.group}.members = lib.mkIf nginx.enable [ "nginx" ];
 
-      # Redis
-      services.redis.servers.${serviceName} = {
-        enable = true;
-        inherit (cfg) user group;
-        unixSocketPerm = 660;
+      codgician.services.redis.instances.${serviceName}.request = {
+        units = [ serviceName ];
+        inherit (cfg) user;
       };
 
       # sops secrets
@@ -294,16 +292,7 @@ in
 
     # PostgreSQL
     (lib.mkIf (cfg.enable && cfg.database == "postgresql") {
-      codgician.services.postgresql.enable = true;
-      services.postgresql = {
-        ensureDatabases = [ "authelia-${name}" ];
-        ensureUsers = [
-          {
-            name = "authelia-${name}";
-            ensureDBOwnership = true;
-          }
-        ];
-      };
+      codgician.services.postgresql.databases.${serviceName}.request.units = [ serviceName ];
     })
   ];
 }

@@ -10,6 +10,20 @@ let
   inherit (config.networking) hostName;
   autheliaApiPath = "/internal/authelia/authz";
 
+  # The Authelia portal, asked over this host's own upstream for its site, or
+  # by a name that is looked up while nginx runs.
+  # @compass dependencies-declared-to-provider
+  # @compass nginx-resolves-names-at-start
+  portal = rec {
+    inherit (cfg.reverseProxies.authelia-main) domains proxyPass;
+    domain = builtins.head domains;
+    byName = proxyPass == null;
+    address = if byName then "https://${domain}" else proxyPass;
+    # nginx separates the path of a socket from that of the request.
+    authz =
+      address + lib.optionalString (lib.hasInfix "//unix:" address) ":" + "/api/authz/auth-request";
+  };
+
   anubisSocket =
     name: "http://unix:/run/anubis/anubis-${builtins.replaceStrings [ "." ] [ "-" ] name}/anubis.sock";
 
@@ -375,12 +389,13 @@ let
           )
       ++ (lib.optional vhost.authelia {
         "${autheliaApiPath}" = {
-          proxyPass = config.codgician.services.authelia.instances.main.url + "/api/authz/auth-request"; # Use auth-request endpoint
+          proxyPass = portal.authz;
           recommendedProxySettings = false;
           extraConfig = ''
             internal;
 
             ## Headers
+            proxy_set_header Host ${portal.domain};
             proxy_set_header X-Original-Method $request_method;
             proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
             proxy_set_header X-Forwarded-For $remote_addr;
@@ -407,7 +422,10 @@ let
             proxy_send_timeout 240;
             proxy_connect_timeout 240;
             proxy_ssl_server_name on;
-            proxy_ssl_name $proxy_host;
+            proxy_ssl_name ${portal.domain};
+            proxy_ssl_verify on;
+            proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+            proxy_ssl_verify_depth 2;
           '';
         };
       })
@@ -532,15 +550,18 @@ in
           ''
         );
 
+        # The host's own resolver, which knows the names of the local network.
         resolver = {
           valid = "30s";
           ipv6 = true;
-          addresses = [
-            "1.1.1.1"
-            "1.0.0.1"
-            "[2606:4700:4700::1111]"
-            "[2606:4700:4700::1001]"
-          ];
+          addresses = [ "127.0.0.53" ];
+        };
+
+        upstreams = lib.mkIf (portal.byName && lib.any (vhost: vhost.authelia) (lib.attrValues vhosts)) {
+          ${portal.domain} = {
+            servers."${portal.domain}:443".resolve = true;
+            extraConfig = "zone authelia 64k;";
+          };
         };
 
         virtualHosts = lib.mkMerge [
@@ -569,6 +590,12 @@ in
       # Monitoring
       services.prometheus.exporters = {
         nginx.enable = true;
+      };
+
+      # @compass dependencies-retry-at-runtime
+      systemd.services.prometheus-nginx-exporter = {
+        requires = lib.mkForce [ ];
+        wants = [ "nginx.service" ];
       };
 
       codgician.services.grafana.provision.dashboards = [ ../grafana/dashboards/nginx.json ];

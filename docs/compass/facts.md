@@ -358,3 +358,31 @@ sandrone (Radxa Orion O6, CIX CP8180 / Sky1) has non-ECC LPDDR5 memory with no E
 - Context: 2026-12-27; sandrone on Linux 7.3.11
 - Evidence: `/sys/devices/system/edac/mc/` has no `mc*` directories, `/sys/firmware/acpi/tables/` contains no APEI/HEST/BERT/ERST tables, `/proc/cpuinfo` `Features` lacks `ras`, and `dmesg` shows no EDAC/APEI/AER events
 - Probe: `ssh sandrone.lan 'ls /sys/devices/system/edac/mc/ /sys/firmware/acpi/tables/ && grep -m1 Features /proc/cpuinfo'`
+
+## systemd-requires-cancels-start
+
+When a unit has `Requires=` and `After=` on another whose first start fails, systemd cancels its start. `Restart=` does not help, because the unit never ran: it stays inactive after the other has recovered, and `systemctl --failed` does not list it. With `Wants=` it starts as soon as the attempt of the other has ended, whatever the result.
+
+- Context: 2026-12-28; systemd 262
+- Evidence: on paimon nginx failed at 05:27:24 and ran at 05:27:34, while `prometheus-nginx-exporter`, with `Requires=nginx.service` and `Restart=always`, was still `inactive (dead)` hours later; test units whose dependency failed once behaved the same with `Requires=` and ran with `Wants=`
+
+## nixos-postgresql-target
+
+On NixOS, `postgresql.service` is up before the databases and roles of `ensureDatabases` and `ensureUsers` exist. `postgresql-setup.service` creates them, and `postgresql.target` is reached after it.
+
+- Context: 2026-12-28; nixpkgs 26.11
+- Evidence: `nixos/modules/services/databases/postgresql.nix`
+
+## nixpkgs-contracts-draft
+
+Contracts for NixOS modules, in which a consumer states a `request` and reads a `result` from whichever provider fulfils it, are not part of nixpkgs. The RFC is open, its implementation and the contract for backups are drafts, and their field names still differ. The draft for PostgreSQL carries connection details only and does not order services.
+
+- Context: 2026-12-28; RFC 189 and nixpkgs pull requests 506343 and 522054
+- Evidence: <https://github.com/NixOS/rfcs/pull/189>, <https://github.com/NixOS/nixpkgs/pull/506343>, <https://github.com/NixOS/nixpkgs/pull/522054>
+
+## nginx-resolves-names-at-start
+
+nginx looks up the host names of its upstreams when it loads its configuration, and does not start if one cannot be resolved. A `server` with `resolve` in an `upstream` that has a `zone` is looked up while nginx runs instead. Until that succeeds the requests that need it fail, those behind `auth_request` with a 500, and nginx keeps trying every few seconds.
+
+- Context: 2026-12-28; nginx 1.31.11
+- Evidence: `host not found in upstream "auth.codgician.me"` stopped nginx on paimon on 2026-12-28 and on nahida on 19 days since 2026-11-02; with `resolve`, a test instance started while its resolver was down and asked Authelia within 2 s after the resolver was back

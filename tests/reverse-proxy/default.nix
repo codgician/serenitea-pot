@@ -126,6 +126,24 @@ let
 
   hasLine = line: location: lib.hasInfix line (location.extraConfig or "");
 
+  # Where nginx asks the portal, given this host's upstream for its site.
+  asksPortal =
+    proxyPass:
+    let
+      nginx =
+        (nodeWith {
+          codgician.services.nginx.reverseProxies.authelia-main.proxyPass = lib.mkOverride 40 proxyPass;
+        }).services.nginx;
+      location = nginx.virtualHosts.members.locations."/internal/authelia/authz";
+    in
+    {
+      inherit (location) proxyPass;
+      host = hasLine "proxy_set_header Host ${domain "auth"};" location;
+      upstreams = lib.mapAttrs (
+        _: upstream: lib.mapAttrs (_: s: s.resolve) upstream.servers
+      ) nginx.upstreams;
+    };
+
   expectations = {
     "vhosts of the node" = {
       actual = lib.mapAttrs (_: vhost: {
@@ -211,6 +229,33 @@ let
         "/internal/authelia/authz"
         "/robots.txt"
       ]);
+    };
+
+    # A name nginx reads at startup keeps it from starting without DNS.
+    # @compass nginx-resolves-names-at-start
+    "where nginx asks the portal" = {
+      actual = {
+        socket = asksPortal "http://unix:/run/portal.sock";
+        entry = asksPortal "https://192.0.2.1";
+        byName = asksPortal null;
+      };
+      expected = {
+        socket = {
+          proxyPass = "http://unix:/run/portal.sock:/api/authz/auth-request";
+          host = true;
+          upstreams = { };
+        };
+        entry = {
+          proxyPass = "https://192.0.2.1/api/authz/auth-request";
+          host = true;
+          upstreams = { };
+        };
+        byName = {
+          proxyPass = "https://${domain "auth"}/api/authz/auth-request";
+          host = true;
+          upstreams.${domain "auth"}."${domain "auth"}:443" = true;
+        };
+      };
     };
 
     "Authelia portal" = {

@@ -27,6 +27,41 @@ in
   options.codgician.services.redis = {
     package = lib.mkPackageOption pkgs "redis" { default = "valkey"; };
 
+    # @compass dependencies-declared-to-provider
+    instances = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { name, ... }:
+          {
+            options = {
+              request = {
+                units = lib.mkOption {
+                  type = lib.types.nonEmptyListOf lib.types.str;
+                  example = [ "open-webui" ];
+                  description = "Services that connect to the server. They join its group.";
+                };
+                user = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = "User the server runs as. Null for one of its own.";
+                };
+              };
+
+              result.socket = lib.mkOption {
+                type = lib.types.str;
+                default = config.services.redis.servers.${name}.unixSocket;
+                defaultText = lib.literalExpression "config.services.redis.servers.<name>.unixSocket";
+                readOnly = true;
+                description = "Path of the socket.";
+              };
+            };
+          }
+        )
+      );
+      default = { };
+      description = "Servers of the services on this host, by name.";
+    };
+
     rootDir = lib.mkOption {
       type = lib.types.path;
       default = defaultRootDir;
@@ -49,7 +84,41 @@ in
   };
 
   config = lib.mkMerge [
-    { services.redis.package = cfg.package; }
+    {
+      services.redis = {
+        inherit (cfg) package;
+        servers = lib.mapAttrs (
+          _: instance:
+          {
+            enable = true;
+            unixSocketPerm = 660;
+          }
+          // lib.optionalAttrs (instance.request.user != null) {
+            inherit (instance.request) user;
+            inherit (config.users.users.${instance.request.user}) group;
+          }
+        ) cfg.instances;
+      };
+
+      systemd.services = lib.mkMerge (
+        lib.concatLists (
+          lib.mapAttrsToList (name: instance: [
+            (lib.codgician.mkUnitDependency "${redisName name}.service" instance.request.units)
+            (lib.genAttrs instance.request.units (_: {
+              serviceConfig.SupplementaryGroups = [ config.services.redis.servers.${name}.group ];
+            }))
+          ]) cfg.instances
+        )
+      );
+
+      assertions = lib.concatLists (
+        lib.mapAttrsToList (
+          name: instance:
+          lib.codgician.mkUnitAssertions config "codgician.services.redis.instances.${name}"
+            instance.request.units
+        ) cfg.instances
+      );
+    }
 
     # Default root: persist each instance's state directory via impermanence.
     (lib.mkIf usingDefaultRoot {

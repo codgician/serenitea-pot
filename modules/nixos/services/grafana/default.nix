@@ -7,6 +7,7 @@
 let
   serviceName = "grafana";
   cfg = config.codgician.services.grafana;
+  db = config.codgician.services.postgresql.databases.${serviceName}.result;
   types = lib.types;
   authelia = config.codgician.services.authelia.instances.main.url;
   domain = "lumenstone.${lib.codgician.zone}";
@@ -99,9 +100,9 @@ in
         inherit (cfg) package dataDir;
         settings = {
           database = {
-            host = "/run/postgresql";
-            user = serviceName;
-            name = serviceName;
+            inherit (db) host;
+            user = db.username;
+            name = db.database;
             type = "postgres";
           };
 
@@ -201,17 +202,7 @@ in
       # Add to authorized users of postfix
       codgician.services.postfix.authorizedUsers = [ serviceName ];
 
-      # Ensure postgres is enabled
-      codgician.services.postgresql.enable = true;
-      services.postgresql = {
-        ensureDatabases = [ serviceName ];
-        ensureUsers = [
-          {
-            name = serviceName;
-            ensureDBOwnership = true;
-          }
-        ];
-      };
+      codgician.services.postgresql.databases.${serviceName}.request.units = [ serviceName ];
 
       # Persist data when dataDir is default value
       codgician.system.impermanence.extraItems = lib.mkIf (cfg.dataDir == defaultDataDir) [
