@@ -63,17 +63,6 @@
         cacheDir = "/xpool/llm/llm-cache";
       };
 
-      qengine = {
-        enable = false;
-        dataDir = "/xpool/llm/qengine";
-        model = "meta-models/Muse-Glimmer-1.5-30B-INT4";
-        refusalDirection = pkgs.fetchurl {
-          url = "https://huggingface.co/alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction/resolve/d2a2f6e4244269d284c3bd76bc737a5c5eb0c709/Muse-Glimmer-1.5-30B-refusal-direction.gguf";
-          hash = "sha256-lmVDF5DEeXEAxmpMSKDlSO6MsG5D2weOOEG/vdnRZf4=";
-        };
-        idleSessionMemory = 32;
-      };
-
       # @compass glimmer-quality-first
       seppia = {
         enable = true;
