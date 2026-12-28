@@ -81,6 +81,8 @@
         model = "satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated";
         drafter = "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant";
         contextLength = 1048576;
+        # Raise it once sessions are read again often: @compass seppia-idle-sessions
+        idleSessionMemory = 16;
       };
 
       sglang = {

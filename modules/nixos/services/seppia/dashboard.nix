@@ -165,7 +165,6 @@ dashboard {
         (query "sum(${gained "seppia_tokens_prompt_total"}) - sum(${gained "seppia_prefix_cache_hits_tokens_total"})" "Computed")
         (query (gained "seppia_prefix_cache_hits_tokens_total{tier=\"l1_vram\"}") "From GPU memory")
         (query (gained "seppia_prefix_cache_hits_tokens_total{tier=\"l2_ram\"}") "From RAM")
-        (query (gained "seppia_prefix_cache_hits_tokens_total{tier=\"l3_disk\"}") "From disk")
       ];
     })
     (bars {
@@ -199,18 +198,16 @@ dashboard {
     })
     (graph {
       id = 32;
-      title = "Idle sessions kept in RAM and on disk";
+      title = "Idle sessions kept in RAM";
       description = "KV cache of sessions that are not running, so that they can continue without computing their prompt again. At the limit, the oldest are dropped.";
       x = 12;
       y = 32;
       unit = "bytes";
       queries = [
-        (query "seppia_kv_cache_bytes{tier=\"l2_ram\"}" "RAM")
-        (query "seppia_kv_cache_capacity_bytes{tier=\"l2_ram\"}" "RAM limit")
-        (query "seppia_kv_cache_bytes{tier=\"l3_disk\"}" "Disk")
-        (query "seppia_kv_cache_capacity_bytes{tier=\"l3_disk\"}" "Disk limit")
+        (query "seppia_kv_cache_bytes{tier=\"l2_ram\"}" "Used")
+        (query "seppia_kv_cache_capacity_bytes{tier=\"l2_ram\"}" "Limit")
       ];
-      overrides = [ (dashed ".* limit") ];
+      overrides = [ (dashed "Limit") ];
     })
 
     (row 40 "GPU and speculative decoding" 40)

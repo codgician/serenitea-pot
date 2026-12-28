@@ -41,10 +41,16 @@ in
       example = 262144;
     };
 
+    idleSessionMemory = lib.mkOption {
+      type = types.ints.unsigned;
+      description = "GiB of RAM for sessions that no longer fit on the GPU.";
+      example = 32;
+    };
+
     dataDir = lib.mkOption {
       type = types.path;
       default = defaultDataDir;
-      description = "Home of the service: downloaded models and the KV cache kept on disk.";
+      description = "Home of the service, with the downloaded models.";
     };
   };
 
@@ -68,6 +74,7 @@ in
       # `hf download` prints the path of the snapshot, the cached one when the
       # Hub is unreachable. KV format: @compass seppia-kv-format-fallback
       # Prompt chunks and restore points: @compass glimmer-engine-speed
+      # No disk cache: @compass seppia-idle-sessions
       script = ''
         model=$(hf download --quiet ${lib.escapeShellArg cfg.model})
         drafter=$(hf download --quiet ${lib.escapeShellArg cfg.drafter})
@@ -76,7 +83,7 @@ in
           --drafter hybrid --drafter-path "$drafter" \
           --ctx ${toString cfg.contextLength} \
           --quant kv=fp8 \
-          --kv-disk auto \
+          --kv-host-budget ${toString cfg.idleSessionMemory}G \
           --itl-target-ms 300 --checkpoint-slots 16 \
           --host 0.0.0.0 --port ${toString port} \
           --admin-port ${toString adminPort} \

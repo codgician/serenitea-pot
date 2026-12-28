@@ -97,6 +97,13 @@ Several metrics of Seppia do not mean what their names suggest. The token counte
 - Evidence: `src/serve/metrics.cpp`, `src/serve/chat.cpp` and `src/engine/loop.cpp` at v0.8.5; the live prompt speed read 42,300 tokens per second while the log showed only prompts of about 1,000 uncached tokens that took seconds
 - Probe: while no request runs, `seppia_ttft_seconds_count + seppia_itl_seconds_count` equals `seppia_tokens_generated_total`
 
+## seppia-cache-stalls
+
+When a session loses its place on the GPU, Seppia copies its whole cache to RAM, about 0.7 GiB per 100,000 tokens. It does so on almost every turn and keeps the older copies of the same session until they are the least recently used, so several agents fill any limit within minutes. With `--kv-disk`, each copy that goes into the full RAM first writes an old one to disk, and no session makes progress until that is done, for about 1 s per GiB. Eight agents with 50,000 tokens each and short replies finished 46 turns per minute with the disk cache and 70 without it. RAM is allocated in the same way, in steps of 64 MiB that take 30 to 280 ms on a host with fragmented memory, until the limit is reached. A session without a copy is read again, which takes 30 s for 100,000 tokens.
+
+- Context: 2026-12-28; Seppia 0.8.5 and 0.8.6, RTX 4090 D 48 GB, disk cache on a mirror of two NVMe disks
+- Evidence: uprobes on the release binaries while eight sessions took turns on paimon; <https://github.com/sfumato-ai/seppia/issues/684>
+
 ## glimmer-engine-speed
 
 On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, vLLM with the same weights 200, 690 and 1,010, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 19 to 25 turns per minute, vLLM 58 and 73, NInfer 60 to 77, and QEngine 125 to 150. Larger prompt chunks (`--itl-target-ms 300`) together with 16 restore points (`--checkpoint-slots 16`) raise Seppia from 25 turns to between 32 and 37 with four agents and halve its slowest first tokens. With eight agents they bring no speed and double the slowest first tokens to 24 to 30 seconds. Neither setting helps on its own. Version 0.8.6 is no faster, and with eight streams Seppia gains nothing from drafts: it stays near 320 tokens per second with and without them. Upstream's own figures for this model flatten as well: 317, 344 and 475 with 1, 4 and 8 streams on an RTX PRO 6000. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
