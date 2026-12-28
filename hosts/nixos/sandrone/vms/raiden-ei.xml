@@ -50,6 +50,10 @@
     <video>
       <model type="none"/>
     </video>
+    <!-- @compass macos-sound-card -->
+    <sound model="virtio" streams="1">
+      <address type="virtio-mmio"/>
+    </sound>
     <audio id="1" type="none"/>
     <memballoon model="none"/>
   </devices>
@@ -108,6 +112,12 @@
       <qemu:frontend>
         <qemu:property name="driver" type="string" value="virtio-serial-pci"/>
         <qemu:property name="addr" type="string" value="0x6"/>
+      </qemu:frontend>
+    </qemu:device>
+    <qemu:device alias="sound0">
+      <qemu:frontend>
+        <qemu:property name="driver" type="string" value="virtio-sound-pci"/>
+        <qemu:property name="addr" type="string" value="0x7"/>
       </qemu:frontend>
     </qemu:device>
   </qemu:override>

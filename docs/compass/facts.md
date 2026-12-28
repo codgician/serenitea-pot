@@ -158,6 +158,13 @@ Arm lets a hypervisor shift a guest's counter, but not scale it, and KVM of Linu
 - Evidence: with one virtual CPU starved while macOS recorded its threads, the kernel panicked after 1 s, and not in three runs of 15 s with the limit set to one second; Core Audio asks for real-time threads of 1200 ticks, 50 µs at 24 MHz, and the kernel refuses less than 50 µs, but with that limit lowered to 1200 ticks the audio stream started and the screen stayed shared; [Apple's macOS 15 release notes](https://developer.apple.com/documentation/macos-release-notes/macos-15-release-notes), entry 84639494, on the timer that guests get
 - Probe: `sysctl hw.tbfrequency` in the guest shows the timer's frequency
 
+## macos-sound-card
+
+macOS plays no sound without an output device. This also holds for High Performance screen sharing, which sends the sound to the other Mac and needs no device itself. Any sound card will do, even one whose sound QEMU throws away.
+
+- Context: 2026-12-28; macOS 27.3.1 in QEMU's `vmapple` machine, shared with macOS 27.3.1
+- Evidence: without a sound card, `afplay` ended with `AudioQueueStart failed (-66680)` while the screen was shared; with `virtio-sound-pci` on QEMU's `none` backend, the other Mac played all 120 steps of a tone of 60 s in order and without a gap
+
 ## macos-missing-isb
 
 macOS's kernel tests whether it can write to an address, and reads the CPU's answer without an `isb` in between. Apple's CPUs give the right answer even so, but a Cortex-A720 gives that of the test before. The kernel then copies a page in a way that does not allow for a page that is missing, and panics with "Kernel data abort". Finder ran into this whenever it copied a large application from a disk image.
