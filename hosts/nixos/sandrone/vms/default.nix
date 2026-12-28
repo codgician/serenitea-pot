@@ -10,7 +10,7 @@ let
     mali-panvk
     qemu-reims-vgpu
     reims-ctl
-    reims-vgpu
+    reims-vgpu-guest
     ;
 
   # Laid out as reims-ctl does it. config.cpio there has the patches that the
@@ -28,7 +28,7 @@ let
           echo "raiden-ei-ctl is still working on the disk of raiden-ei" >&2
           exit 1
         fi
-        ${lib.getExe reims-vgpu.makeAmbrosiaBundle} "$images/cache/boot.cpio" \
+        ${lib.getExe reims-vgpu-guest.makeAmbrosiaBundle} "$images/cache/boot.cpio" \
           ${./raiden-ei.plist} "$images/config.cpio" || exit
         ;;
     esac
