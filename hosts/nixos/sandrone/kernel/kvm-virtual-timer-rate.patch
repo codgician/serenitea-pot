@@ -1,0 +1,368 @@
+From: serenitea-pot <noreply@localhost>
+Subject: [PATCH] KVM: arm64: give a VM's virtual timer a rate of its own
+
+Arm lets a hypervisor shift a guest's counter, but not scale it, so a guest
+counts at the host's rate. macOS takes the 24 MHz of Apple silicon for
+granted, and Sky1's timer runs at 1 GHz.
+
+Add KVM_CAP_ARM_VIRTUAL_TIMER_RATE, which sets the rate of a VM's virtual
+timer before its first vCPU is created. The guest's accesses to the virtual
+counter and timer then trap, and KVM converts them. The hardware keeps
+comparing at the host's rate. CVAL is therefore converted when a timer is
+loaded, to the first count at which the guest's counter has reached it, so
+that no timer fires early.
+
+CNTFRQ_EL0 never traps and keeps the host's rate. Programs that go by it and
+by CNTVCT_EL0 stay right, because EL0 still reads the host's count from that
+register, and the guest's from CNTVCTSS_EL0. EL1 reads the guest's from both.
+Apple's newer CPUs look the same to EL0: their generic timer runs at 1 GHz,
+and another register has the 24 MHz.
+
+An access that traps can move a deadline while the interrupt of the old one
+is on its way. The handler then deactivates that interrupt itself, because
+no virtual one will.
+
+The traps are FEAT_ECV's and are only set up with VHE, so the capability
+needs both. The guest sees no FEAT_WFxT, whose deadlines the hardware would
+compare at the host's rate. The physical timer is not scaled, and neither are
+the timers of a guest hypervisor, so a vCPU with EL2 is refused.
+
+---
+diff --git a/arch/arm64/include/asm/kvm_emulate.h b/arch/arm64/include/asm/kvm_emulate.h
+index a3c1928bd..9f52c37bb 100644
+--- a/arch/arm64/include/asm/kvm_emulate.h
++++ b/arch/arm64/include/asm/kvm_emulate.h
+@@ -793,4 +793,49 @@ static inline void kvm_reset_vcpu_psci(struct kvm_vcpu *vcpu,
+ 	vcpu_set_reg(vcpu, 0, reset_state->r0);
+ }
+ 
++/* Does this timer run at another rate than the host's? Only with VHE. */
++static inline bool timer_is_scaled(const struct arch_timer_context *ctxt)
++{
++	return has_vhe() && arch_timer_ctx_index(ctxt) == TIMER_VTIMER &&
++	       timer_vm_data(ctxt)->vmult;
++}
++
++/* The guest's count for @cnt, a count of the host's with the offset applied */
++static inline u64 timer_scale_cnt(struct arch_timer_context *ctxt, u64 cnt)
++{
++	if (!timer_is_scaled(ctxt))
++		return cnt;
++
++	return div_u64(cnt * timer_vm_data(ctxt)->vmult,
++		       timer_vm_data(ctxt)->vdiv);
++}
++
++/* The first count of the host's for which timer_scale_cnt() reaches @cval */
++static inline u64 timer_unscale_cval(struct arch_timer_context *ctxt, u64 cval)
++{
++	u64 val;
++
++	if (!timer_is_scaled(ctxt) || !cval)
++		return cval;
++
++	if (check_mul_overflow(cval, timer_vm_data(ctxt)->vdiv, &val))
++		return U64_MAX;
++
++	return div_u64(val - 1, timer_vm_data(ctxt)->vmult) + 1;
++}
++
++/*
++ * What the guest reads from its virtual counter for @cnt, as above. CNTFRQ_EL0
++ * never traps and keeps the host's rate, so EL0 gets that rate from CNTVCT_EL0
++ * too, and the guest's only from CNTVCTSS_EL0. EL1 gets the guest's from both.
++ */
++static inline u64 timer_read_vct(struct kvm_vcpu *vcpu, u32 sysreg, u64 cnt)
++{
++	if ((sysreg == SYS_CNTVCT_EL0 || sysreg == SYS_AARCH32_CNTVCT) &&
++	    !vcpu_mode_priv(vcpu))
++		return cnt;
++
++	return timer_scale_cnt(vcpu_vtimer(vcpu), cnt);
++}
++
+ #endif /* __ARM64_KVM_EMULATE_H__ */
+diff --git a/arch/arm64/include/uapi/asm/kvm.h b/arch/arm64/include/uapi/asm/kvm.h
+index 019e5e3d8..c67eebd19 100644
+--- a/arch/arm64/include/uapi/asm/kvm.h
++++ b/arch/arm64/include/uapi/asm/kvm.h
+@@ -560,6 +560,13 @@ struct reg_mask_range {
+ 	__u32 reserved[13];
+ };
+ 
++/*
++ * args[0] is the rate of the VM's virtual timer in Hz. Must be enabled before
++ * the first vcpu is created. KVM_REG_ARM_TIMER_CNT keeps the host's rate.
++ * Not upstream: the number is out of reach of those in linux/kvm.h.
++ */
++#define KVM_CAP_ARM_VIRTUAL_TIMER_RATE	0x24000000
++
+ #endif
+ 
+ #endif /* __ARM_KVM_H__ */
+diff --git a/arch/arm64/kvm/arch_timer.c b/arch/arm64/kvm/arch_timer.c
+index 9278b5383..aada60b5a 100644
+--- a/arch/arm64/kvm/arch_timer.c
++++ b/arch/arm64/kvm/arch_timer.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <linux/cpu.h>
++#include <linux/gcd.h>
+ #include <linux/kvm.h>
+ #include <linux/kvm_host.h>
+ #include <linux/interrupt.h>
+@@ -42,6 +43,7 @@ static const u8 default_ppi[] = {
+ static void kvm_timer_update_irq(struct kvm_vcpu *vcpu, bool new_level,
+ 				 struct arch_timer_context *timer_ctx);
+ static bool kvm_timer_pending(struct arch_timer_context *timer_ctx);
++static void set_timer_irq_phys_active(struct arch_timer_context *ctx, bool active);
+ static void kvm_arm_timer_write(struct kvm_vcpu *vcpu,
+ 				struct arch_timer_context *timer,
+ 				enum kvm_arch_timer_regs treg,
+@@ -229,8 +231,15 @@ static irqreturn_t kvm_arch_timer_handler(int irq, void *dev_id)
+ 	else
+ 		ctx = map.direct_ptimer;
+ 
++	/*
++	 * An access of the guest that traps can move the deadline of a scaled
++	 * timer while the interrupt of the old one is on its way. No virtual
++	 * interrupt will deactivate it then, so that the next one would be lost.
++	 */
+ 	if (kvm_timer_pending(ctx))
+ 		kvm_timer_update_irq(vcpu, true, ctx);
++	else if (timer_is_scaled(ctx))
++		set_timer_irq_phys_active(ctx, false);
+ 
+ 	if (userspace_irqchip(vcpu->kvm) &&
+ 	    !static_branch_unlikely(&has_gic_active_state))
+@@ -244,6 +253,7 @@ static u64 kvm_counter_compute_delta(struct arch_timer_context *timer_ctx,
+ {
+ 	u64 now = kvm_phys_timer_read() - timer_get_offset(timer_ctx);
+ 
++	val = timer_unscale_cval(timer_ctx, val);
+ 	if (now < val) {
+ 		u64 ns;
+ 
+@@ -399,7 +409,7 @@ static bool kvm_timer_pending(struct arch_timer_context *timer_ctx)
+ 	if (!kvm_timer_enabled(timer_ctx))
+ 		return false;
+ 
+-	cval = timer_get_cval(timer_ctx);
++	cval = timer_unscale_cval(timer_ctx, timer_get_cval(timer_ctx));
+ 	now = kvm_phys_timer_read() - timer_get_offset(timer_ctx);
+ 
+ 	return cval <= now;
+@@ -531,7 +541,8 @@ static void timer_save_state(struct arch_timer_context *ctx)
+ 	case TIMER_VTIMER:
+ 	case TIMER_HVTIMER:
+ 		timer_set_ctl(ctx, read_sysreg_el0(SYS_CNTV_CTL));
+-		if (!has_broken_cntvoff() || !timer_get_offset(ctx))
++		if (!timer_is_scaled(ctx) &&
++		    (!has_broken_cntvoff() || !timer_get_offset(ctx)))
+ 			timer_set_cval(ctx, read_sysreg_el0(SYS_CNTV_CVAL));
+ 
+ 		/* Disable the timer */
+@@ -638,7 +649,7 @@ static void timer_restore_state(struct arch_timer_context *ctx)
+ 
+ 	case TIMER_VTIMER:
+ 	case TIMER_HVTIMER:
+-		cval = timer_get_cval(ctx);
++		cval = timer_unscale_cval(ctx, timer_get_cval(ctx));
+ 		offset = timer_get_offset(ctx);
+ 		if (has_broken_cntvoff()) {
+ 			set_cntvoff(0);
+@@ -673,7 +684,7 @@ static void timer_restore_state(struct arch_timer_context *ctx)
+ 	local_irq_restore(flags);
+ }
+ 
+-static inline void set_timer_irq_phys_active(struct arch_timer_context *ctx, bool active)
++static void set_timer_irq_phys_active(struct arch_timer_context *ctx, bool active)
+ {
+ 	int r;
+ 	r = irq_set_irqchip_state(ctx->host_timer_irq, IRQCHIP_STATE_ACTIVE, active);
+@@ -836,6 +847,10 @@ static void timer_set_traps(struct kvm_vcpu *vcpu, struct timer_map *map)
+ 	if (has_broken_cntvoff() && timer_get_offset(map->direct_vtimer))
+ 		tvt = tvc = true;
+ 
++	/* The hardware has no notion of a rate per guest either. */
++	if (timer_is_scaled(map->direct_vtimer))
++		tvt = tvc = true;
++
+ 	/*
+ 	 * Apply the enable bits that the guest hypervisor has requested for
+ 	 * its own guest. We can only add traps that wouldn't have been set
+@@ -1132,6 +1147,36 @@ void kvm_timer_init_vm(struct kvm *kvm)
+ 		kvm->arch.timer_data.ppi[i] = get_vgic_ppi(kvm, default_ppi[i]);
+ }
+ 
++/*
++ * Have the VM's virtual timer run at @hz, whatever the host's rate is. Not for
++ * a guest hypervisor, whose own timers would still run at the host's.
++ */
++int kvm_timer_set_vtimer_rate(struct kvm *kvm, u64 hz)
++{
++	u32 host = arch_timer_get_rate();
++	u32 div, mult;
++
++	if (!hz || hz > U32_MAX)
++		return -EINVAL;
++
++	div = gcd(hz, host);
++	mult = hz / div;
++
++	/* A count of the host's times mult must not overflow for ten years. */
++	if (div_u64(U64_MAX, host) / mult < 10ULL * 365 * 24 * 3600)
++		return -EINVAL;
++
++	guard(mutex)(&kvm->lock);
++
++	if (kvm->created_vcpus)
++		return -EBUSY;
++
++	kvm->arch.timer_data.vmult = hz == host ? 0 : mult;
++	kvm->arch.timer_data.vdiv = host / div;
++
++	return 0;
++}
++
+ void kvm_timer_cpu_up(void)
+ {
+ 	enable_percpu_irq(host_vtimer_irq, host_vtimer_irq_flags);
+@@ -1170,7 +1215,8 @@ static u64 kvm_arm_timer_read(struct kvm_vcpu *vcpu,
+ 
+ 	switch (treg) {
+ 	case TIMER_REG_TVAL:
+-		val = timer_get_cval(timer) - kvm_phys_timer_read() + timer_get_offset(timer);
++		val = kvm_phys_timer_read() - timer_get_offset(timer);
++		val = timer_get_cval(timer) - timer_scale_cnt(timer, val);
+ 		val = lower_32_bits(val);
+ 		break;
+ 
+@@ -1227,9 +1273,12 @@ static void kvm_arm_timer_write(struct kvm_vcpu *vcpu,
+ 				enum kvm_arch_timer_regs treg,
+ 				u64 val)
+ {
++	u64 cnt;
++
+ 	switch (treg) {
+ 	case TIMER_REG_TVAL:
+-		timer_set_cval(timer, kvm_phys_timer_read() - timer_get_offset(timer) + (s32)val);
++		cnt = kvm_phys_timer_read() - timer_get_offset(timer);
++		timer_set_cval(timer, timer_scale_cnt(timer, cnt) + (s32)val);
+ 		break;
+ 
+ 	case TIMER_REG_CTL:
+diff --git a/arch/arm64/kvm/arm.c b/arch/arm64/kvm/arm.c
+index 564b097a7..c069da49f 100644
+--- a/arch/arm64/kvm/arm.c
++++ b/arch/arm64/kvm/arm.c
+@@ -202,6 +202,10 @@ int kvm_vm_ioctl_enable_cap(struct kvm *kvm,
+ 		r = 0;
+ 		set_bit(KVM_ARCH_FLAG_EXIT_SEA, &kvm->arch.flags);
+ 		break;
++	case KVM_CAP_ARM_VIRTUAL_TIMER_RATE:
++		if (kvm_vm_ioctl_check_extension(kvm, cap->cap))
++			r = kvm_timer_set_vtimer_rate(kvm, cap->args[0]);
++		break;
+ 	default:
+ 		break;
+ 	}
+@@ -413,6 +417,10 @@ int kvm_vm_ioctl_check_extension(struct kvm *kvm, long ext)
+ 	case KVM_CAP_ARM_SEA_TO_USER:
+ 		r = 1;
+ 		break;
++	case KVM_CAP_ARM_VIRTUAL_TIMER_RATE:
++		/* The traps are only set up with VHE, and FEAT_ECV has them */
++		r = has_vhe() && cpus_have_final_cap(ARM64_HAS_ECV);
++		break;
+ 	case KVM_CAP_SET_GUEST_DEBUG2:
+ 		return KVM_GUESTDBG_VALID_MASK;
+ 	case KVM_CAP_ARM_SET_DEVICE_ADDR:
+@@ -1644,6 +1652,11 @@ static int kvm_vcpu_init_check_features(struct kvm_vcpu *vcpu,
+ 	    test_bit(KVM_ARM_VCPU_PTRAUTH_GENERIC, &features))
+ 		return -EINVAL;
+ 
++	/* A guest hypervisor's own timers can't be scaled. */
++	if (test_bit(KVM_ARM_VCPU_HAS_EL2, &features) &&
++	    vcpu->kvm->arch.timer_data.vmult)
++		return -EINVAL;
++
+ 	/* Strict PMUv3 UAPI requires PMUv3. */
+ 	if (test_bit(KVM_ARM_VCPU_PMU_V3_STRICT, &features) &&
+ 	    !test_bit(KVM_ARM_VCPU_PMU_V3, &features))
+diff --git a/arch/arm64/kvm/hyp/include/hyp/switch.h b/arch/arm64/kvm/hyp/include/hyp/switch.h
+index 1ce7130e2..ae3ed484e 100644
+--- a/arch/arm64/kvm/hyp/include/hyp/switch.h
++++ b/arch/arm64/kvm/hyp/include/hyp/switch.h
+@@ -781,6 +781,8 @@ static bool kvm_handle_cntxct(struct kvm_vcpu *vcpu)
+ 	}
+ 
+ 	val = compute_counter_value(ctxt);
++	if (ctxt == vcpu_vtimer(vcpu))
++		val = timer_read_vct(vcpu, sysreg, val);
+ 
+ 	vcpu_set_reg(vcpu, kvm_vcpu_sys_get_rt(vcpu), val);
+ 	__kvm_skip_instr(vcpu);
+diff --git a/arch/arm64/kvm/hypercalls.c b/arch/arm64/kvm/hypercalls.c
+index dfa25bb6f..b9cd39fda 100644
+--- a/arch/arm64/kvm/hypercalls.c
++++ b/arch/arm64/kvm/hypercalls.c
+@@ -47,6 +47,7 @@ static void kvm_ptp_get_time(struct kvm_vcpu *vcpu, u64 *val)
+ 	switch (feature) {
+ 	case KVM_PTP_VIRT_COUNTER:
+ 		cycles = systime_snapshot.cycles - vcpu->kvm->arch.timer_data.voffset;
++		cycles = timer_scale_cnt(vcpu_vtimer(vcpu), cycles);
+ 		break;
+ 	case KVM_PTP_PHYS_COUNTER:
+ 		cycles = systime_snapshot.cycles - vcpu->kvm->arch.timer_data.poffset;
+diff --git a/arch/arm64/kvm/sys_regs.c b/arch/arm64/kvm/sys_regs.c
+index 8c9cda7cf..86c506bfd 100644
+--- a/arch/arm64/kvm/sys_regs.c
++++ b/arch/arm64/kvm/sys_regs.c
+@@ -1773,6 +1773,9 @@ static bool access_arch_timer(struct kvm_vcpu *vcpu,
+ 	else
+ 		p->regval = kvm_arm_timer_read_sysreg(vcpu, tmr, treg);
+ 
++	if (tmr == TIMER_VTIMER && treg == TIMER_REG_CNT)
++		p->regval = timer_read_vct(vcpu, reg, p->regval);
++
+ 	return true;
+ }
+ 
+@@ -1965,7 +1968,8 @@ static u64 __kvm_read_sanitised_id_reg(const struct kvm_vcpu *vcpu,
+ 			val &= ~(ID_AA64ISAR2_EL1_APA3 |
+ 				 ID_AA64ISAR2_EL1_GPA3);
+ 		if (!cpus_have_final_cap(ARM64_HAS_WFXT) ||
+-		    has_broken_cntvoff())
++		    has_broken_cntvoff() ||
++		    timer_is_scaled(vcpu_vtimer(vcpu)))
+ 			val &= ~ID_AA64ISAR2_EL1_WFxT;
+ 		break;
+ 	case SYS_ID_AA64ISAR3_EL1:
+diff --git a/include/kvm/arm_arch_timer.h b/include/kvm/arm_arch_timer.h
+index 80f96ea59..abf82ea04 100644
+--- a/include/kvm/arm_arch_timer.h
++++ b/include/kvm/arm_arch_timer.h
+@@ -48,6 +48,13 @@ struct arch_timer_vm_data {
+ 	/* Offset applied to the physical timer/counter */
+ 	u64	poffset;
+ 
++	/*
++	 * If set, the virtual timer/counter runs at vmult/vdiv of the host's
++	 * rate, and traps. The offset and the hardware stay at the host's.
++	 */
++	u32	vmult;
++	u32	vdiv;
++
+ 	/* The PPI for each timer, global to the VM */
+ 	u32	ppi[NR_KVM_TIMERS];
+ };
+@@ -103,6 +110,7 @@ bool kvm_timer_update_run(struct kvm_vcpu *vcpu);
+ void kvm_timer_vcpu_terminate(struct kvm_vcpu *vcpu);
+ 
+ void kvm_timer_init_vm(struct kvm *kvm);
++int kvm_timer_set_vtimer_rate(struct kvm *kvm, u64 hz);
+ 
+ int kvm_arm_timer_set_attr(struct kvm_vcpu *vcpu, struct kvm_device_attr *attr);
+ int kvm_arm_timer_get_attr(struct kvm_vcpu *vcpu, struct kvm_device_attr *attr);

@@ -140,6 +140,16 @@ libvirt's `on_crash` covers only a guest that reports a panic. When QEMU itself 
 - Context: 2026-12-27; libvirt 12.8.0
 - Evidence: after `kill -9` of QEMU the domain was still `shut off (crashed)` 30 s later; with the hook a new QEMU ran after 1 to 5 s
 
+## macos-24-mhz-timer
+
+macOS takes for granted, in its kernel and in many of its libraries, that its timer counts at 24 MHz, whatever the firmware reports. Apple's own hypervisor gives every macOS guest such a timer. At 1 GHz every wait that macOS counts in ticks is about 42 times too short: Swift's sleeps end at once, no sound plays, High Performance screen sharing ends after a few seconds for want of its sound, and the kernel panics with "Debugger synch pending" when a CPU takes longer than 24 ms to stop.
+
+Arm lets a hypervisor shift a guest's counter, but not scale it, and KVM of Linux 7.3 has no way to give a guest another rate than the host's.
+
+- Context: 2026-12-27; macOS 27.3.1 on sandrone, whose timer runs at 1 GHz
+- Evidence: with one virtual CPU starved while macOS recorded its threads, the kernel panicked after 1 s, and not in three runs of 15 s with the limit set to one second; Core Audio asks for real-time threads of 1200 ticks, 50 µs at 24 MHz, and the kernel refuses less than 50 µs, but with that limit lowered to 1200 ticks the audio stream started and the screen stayed shared; [Apple's macOS 15 release notes](https://developer.apple.com/documentation/macos-release-notes/macos-15-release-notes), entry 84639494, on the timer that guests get
+- Probe: `sysctl hw.tbfrequency` in the guest shows the timer's frequency
+
 ## macos-missing-isb
 
 macOS's kernel tests whether it can write to an address, and reads the CPU's answer without an `isb` in between. Apple's CPUs give the right answer even so, but a Cortex-A720 gives that of the test before. The kernel then copies a page in a way that does not allow for a page that is missing, and panics with "Kernel data abort". Finder ran into this whenever it copied a large application from a disk image.

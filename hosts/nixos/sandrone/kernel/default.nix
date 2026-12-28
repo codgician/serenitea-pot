@@ -68,6 +68,11 @@ let
       name = "sky1-gpu-no-slc";
       patch = ./sky1-gpu-no-slc.patch;
     }
+    # Lets QEMU choose the rate of a VM's virtual timer. @compass macos-timer-in-kvm
+    {
+      name = "kvm-virtual-timer-rate";
+      patch = ./kvm-virtual-timer-rate.patch;
+    }
   ];
 
   # Kconfig settings the CIX patches need but which aren't yet picked up
