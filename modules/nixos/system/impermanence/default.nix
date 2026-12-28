@@ -9,25 +9,8 @@ let
   inherit (lib) types;
   inherit (utils) escapeSystemdPath;
   cfg = config.codgician.system.impermanence;
-  persistCfg = config.environment.persistence.${cfg.path};
   persistFs = config.fileSystems.${cfg.path} or null;
   isZfs = persistFs != null && persistFs.fsType == "zfs";
-  persistMountUnit = "${escapeSystemdPath cfg.path}.mount";
-
-  dirPaths = map (
-    d: if builtins.isString d then d else d.directory or d.dirPath
-  ) persistCfg.directories;
-
-  # Ensure bind mounts are unmounted before persist mount on shutdown
-  shutdownOrderDropins = pkgs.runCommand "impermanence-shutdown-order-dropins" { } (
-    lib.concatMapStrings (dir: ''
-      mkdir -p "$out/lib/systemd/system/${escapeSystemdPath dir}.mount.d"
-      cat > "$out/lib/systemd/system/${escapeSystemdPath dir}.mount.d/impermanence-shutdown-order.conf" << 'EOF'
-        [Unit]
-        Before=${persistMountUnit}
-      EOF
-    '') dirPaths
-  );
 
   extraDirectories = lib.pipe cfg.extraItems [
     (builtins.filter (x: x.type == "directory"))
@@ -179,8 +162,6 @@ in
         ]
         ++ extraFiles;
       };
-
-      systemd.packages = lib.mkIf cfg.enable [ shutdownOrderDropins ];
 
       # ZFS bypasses systemd mount options, so we need to make persist private manually
       systemd.services.impermanence-make-persist-private = lib.mkIf (cfg.enable && isZfs) {

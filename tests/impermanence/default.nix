@@ -169,6 +169,12 @@ in
           machine.fail("test -f /testroot/new-session/file.txt")
           machine.succeed("test -f /persist/important/file.txt")
           machine.succeed("zfs list -t snapshot testpool/root@empty")
+
+      with subtest("Persisted directories are unmounted in order"):
+          machine.succeed("mountpoint /persist", "mountpoint /var/log")
+          journal = machine.succeed("journalctl --boot=-1 --output=cat _PID=1")
+          assert "Stopped target Multi-User System" in journal, "the last shutdown is not in the journal"
+          assert "ordering cycle" not in journal, "systemd dropped a job to break an ordering cycle"
     '';
   };
 
