@@ -176,19 +176,6 @@ in
           ];
         };
 
-        # WirePlumber closes an idle PCM after 5 s; the SOF DSP then hits PCI
-        # runtime suspend 2 s later and every new stream pays a firmware
-        # resume, which is the source of the gaps/pops at playback start on
-        # this card. Keep the built-in outputs open instead.
-        extraConfig."51-sof-no-suspend" = {
-          "monitor.alsa.rules" = [
-            {
-              matches = [ { "node.name" = "~alsa_output.pci-0000_00_1f.3.*"; } ];
-              actions.update-props."session.suspend-timeout-seconds" = 0;
-            }
-          ];
-        };
-
         # The generated Pro Audio profile probes every SOF PCM, including the
         # ChromeOS-only Bluetooth offload and 16 kHz DMIC endpoints. Use the UCM
         # HiFi profile exclusively and avoid repeated -EINVAL kernel messages.
