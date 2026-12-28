@@ -210,11 +210,25 @@ Apple's account services ask a macOS guest for an identity that the Secure Encla
 
 ## bluebubbles-private-api-injection
 
-BlueBubbles sends reactions and uses other features of its Private API by injecting a helper into Messages. macOS allows this only with library validation turned off by a system preference and System Integrity Protection disabled. The latter can only be changed from Recovery.
+BlueBubbles sends reactions and uses other features of its Private API by injecting a helper into Messages, which it starts itself for that. BlueBubbles asks for System Integrity Protection (SIP) to be turned off altogether, but macOS 27 needs only this:
 
-- Context: 2026-12-28; BlueBubbles Server 1.9.12 on macOS 11 and later
-- Evidence: <https://docs.bluebubbles.app/private-api/installation>; `amfid` of macOS 27.3.1 still contains the path and the key of the preference
-- Probe: `csrutil status; defaults read /Library/Preferences/com.apple.security.libraryvalidation.plist` on raiden-ei
+- A system preference turns off library validation.
+- SIP lets programs attach to any process (flag `0x4`). Otherwise `amfid` ignores that preference.
+- SIP lets protected files be changed (flag `0x2`). Otherwise macOS kills one of its own applications when another program starts it directly.
+
+No boot argument is needed.
+
+- Context: 2026-12-28; BlueBubbles Server 1.9.12 on macOS 27.3.1
+- Evidence: with library validation off, `0x2` alone ended in `Library Validation failed`, `0x4` alone in `Launch Constraint Violation`, and with `0x6` the helpers for Messages and for FaceTime both connected; on raiden-ei with `0x6` the helper connected to BlueBubbles, and the Apple Account stayed registered for iMessage; `amfid` checks for `0x4` before it reads the preference; <https://docs.bluebubbles.app/private-api/installation> on turning off all of SIP
+- Probe: BlueBubbles shows under "Private API Status" whether the helper is connected
+
+## ambrosia-sip-flags
+
+Ambrosia, the firmware of an arm64 macOS guest, starts only the installed macOS and not its Recovery, the only place where `csrutil` can change SIP. Instead it hands the kernel the SIP flags in `CsrActiveConfig` of its own configuration at every start, and changes nothing on the disk. `csrutil status` goes by the disk and still says `enabled`, which also misleads programs that ask it, such as BlueBubbles.
+
+- Context: 2026-12-28; Ambrosia 0.1.5, macOS 27.3.1
+- Evidence: Ambrosia's README and `docs/configuration.md`; with `CsrActiveConfig` set to 2, 4 and 6 the kernel reported just these flags, with 2 also after macOS had restarted itself, while `csrutil status` always said `enabled`
+- Probe: `/usr/bin/perl -e '$b = "\0" x 4; syscall(483, 1, $b, 4); printf "%#x\n", unpack("L", $b)'` in the guest prints the flags that the kernel has
 
 ## rtx-4090d-no-fp4
 

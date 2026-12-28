@@ -79,7 +79,7 @@
 
     SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false; # @compass macos-guest-upgrade
 
-    # @compass raiden-ei-bluebubbles-private-api
+    # @compass raiden-ei-partial-sip
     CustomSystemPreferences."/Library/Preferences/com.apple.security.libraryvalidation.plist".DisableLibraryValidation =
       true;
   };

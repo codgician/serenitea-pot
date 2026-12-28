@@ -4,6 +4,9 @@
 <dict>
 	<key>Identity</key>
 	<string>Macmini9,1</string>
+	<!-- The SIP flags: changes to protected files, and attaching to any process. @compass raiden-ei-partial-sip -->
+	<key>CsrActiveConfig</key>
+	<integer>0x6</integer>
 	<key>Kernel</key>
 	<dict>
 		<!-- Adds an isb to mmu_kvtop_wpreflight, before it reads PAR_EL1. @compass macos-missing-isb -->
