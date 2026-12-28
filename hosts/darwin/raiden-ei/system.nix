@@ -4,7 +4,9 @@
     system = {
       brew = {
         enable = true;
-        casks = [ "bluebubbles" ];
+        casks = [
+          # "bluebubbles" # cask temporarily disabled upstream
+        ];
       };
       common.inChina = true;
     };
@@ -76,6 +78,10 @@
     };
 
     SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false; # @compass macos-guest-upgrade
+
+    # @compass raiden-ei-bluebubbles-private-api
+    CustomSystemPreferences."/Library/Preferences/com.apple.security.libraryvalidation.plist".DisableLibraryValidation =
+      true;
   };
 
   system.stateVersion = 7;

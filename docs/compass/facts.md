@@ -208,6 +208,14 @@ Apple's account services ask a macOS guest for an identity that the Secure Encla
 - Context: 2026-12-26; arm64 macOS 27.3.1 on sandrone
 - Evidence: an Apple Account signed in on raiden-ei only after both were hidden from the nine processes that `raiden-ei.plist` lists
 
+## bluebubbles-private-api-injection
+
+BlueBubbles sends reactions and uses other features of its Private API by injecting a helper into Messages. macOS allows this only with library validation turned off by a system preference and System Integrity Protection disabled. The latter can only be changed from Recovery.
+
+- Context: 2026-12-28; BlueBubbles Server 1.9.12 on macOS 11 and later
+- Evidence: <https://docs.bluebubbles.app/private-api/installation>; `amfid` of macOS 27.3.1 still contains the path and the key of the preference
+- Probe: `csrutil status; defaults read /Library/Preferences/com.apple.security.libraryvalidation.plist` on raiden-ei
+
 ## rtx-4090d-no-fp4
 
 The RTX 4090 D (Ada, compute capability 8.9) has no native FP4 tensor cores. Inference engines such as vLLM and SGLang unpack NVFP4 weights to FP16 on it, so NVFP4 saves memory and bandwidth rather than compute, whereas FP8 and INT8 have hardware support.
