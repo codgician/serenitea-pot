@@ -36,6 +36,7 @@ in
     prometheus = true;
     nginx = true;
     nginxlog = true;
+    host = true;
     extraConfigs = [
       {
         job_name = "nvidia-gpu";

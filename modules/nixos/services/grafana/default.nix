@@ -15,6 +15,62 @@ let
 
   url = "https://${domain}";
 
+  # The uid Grafana gave this data source from its name; saved references use it.
+  prometheusUid = "PBFA97CFB590B2093";
+
+  mkAlertRule = name: alert: {
+    uid = name;
+    title = name;
+    inherit (alert) for;
+    condition = "problem";
+    data = [
+      {
+        refId = "value";
+        relativeTimeRange = {
+          from = 600;
+          to = 0;
+        };
+        datasourceUid = prometheusUid;
+        model = {
+          refId = "value";
+          inherit (alert) expr;
+          instant = true;
+        };
+      }
+      {
+        refId = "problem";
+        datasourceUid = "__expr__";
+        model = {
+          refId = "problem";
+          type = "math";
+          expression = "is_number($value)";
+        };
+      }
+    ];
+    # A query that finds no problem returns nothing.
+    noDataState = "OK";
+    # Without Prometheus every rule fails; the urgent ones say so.
+    execErrState = if alert.urgent then "Error" else "KeepLast";
+    annotations.summary = "{{ if $labels.instance }}${alert.summary}{{ else }}Grafana cannot query Prometheus, so nothing is being watched{{ end }}";
+    labels.report = if alert.urgent then "now" else "daily";
+  };
+
+  mkMailContact = name: disableResolveMessage: {
+    orgId = 1;
+    inherit name;
+    receivers = [
+      {
+        uid = name;
+        type = "email";
+        inherit disableResolveMessage;
+        settings = {
+          addresses = config.codgician.services.postfix.operator;
+          singleEmail = true;
+        };
+      }
+    ];
+  };
+
   dashboardsDir = pkgs.runCommand "grafana-dashboards" { } ''
     mkdir -p $out
     ${lib.concatMapStrings (
@@ -62,6 +118,36 @@ in
           default = "1m";
           description = "Minimum Prometheus query and scrape interval used by Grafana.";
         };
+      };
+
+      alerts = lib.mkOption {
+        type = types.attrsOf (
+          types.submodule {
+            options = {
+              expr = lib.mkOption {
+                type = types.str;
+                example = "up == 0";
+                description = "Prometheus query for the problem. Each series it returns is one alert.";
+              };
+
+              for = lib.mkOption {
+                type = types.str;
+                example = "15m";
+                description = "How long the problem has to last before it is reported.";
+              };
+
+              urgent = lib.mkEnableOption "a mail at once, instead of a place in the report each morning";
+
+              summary = lib.mkOption {
+                type = types.str;
+                example = "{{ $labels.job }} on {{ $labels.instance }} cannot be scraped";
+                description = "What is wrong, as a Grafana template over the labels of the series.";
+              };
+            };
+          }
+        );
+        default = { };
+        description = "Problems found in Prometheus that Grafana mails to the operator.";
       };
 
       dashboards = lib.mkOption {
@@ -177,6 +263,7 @@ in
           datasources.settings.datasources = lib.mkIf cfg.provision.prometheus.enable [
             {
               name = "Prometheus";
+              uid = prometheusUid;
               type = "prometheus";
               access = "proxy";
               inherit (cfg.provision.prometheus) url isDefault;
@@ -196,6 +283,69 @@ in
               allowUiUpdates = false;
             }
           ];
+
+          # @compass alerts-from-grafana
+          alerting = lib.mkIf (cfg.provision.prometheus.enable && cfg.provision.alerts != { }) {
+            rules.settings.groups = [
+              {
+                orgId = 1;
+                name = "alerts";
+                folder = "Alerts";
+                interval = "1m";
+                rules = lib.mapAttrsToList mkAlertRule cfg.provision.alerts;
+              }
+            ];
+
+            contactPoints.settings.contactPoints = [
+              (mkMailContact "operator-now" false)
+              (mkMailContact "operator-daily" true)
+            ];
+
+            muteTimings.settings.muteTimes = [
+              {
+                orgId = 1;
+                name = "morning";
+                time_intervals = [
+                  {
+                    times = [
+                      {
+                        start_time = "08:00";
+                        end_time = "08:30";
+                      }
+                    ];
+                    location = config.time.timeZone;
+                  }
+                ];
+              }
+            ];
+
+            policies.settings.policies = [
+              {
+                orgId = 1;
+                receiver = "operator-now";
+                group_by = [ "alertname" ];
+                group_wait = "1m";
+                group_interval = "5m";
+                repeat_interval = "1d";
+                routes = [
+                  {
+                    receiver = "operator-daily";
+                    object_matchers = [
+                      [
+                        "report"
+                        "="
+                        "daily"
+                      ]
+                    ];
+                    group_by = [ "grafana_folder" ];
+                    active_time_intervals = [ "morning" ];
+                    # Longer than the morning window, shorter than a day: one mail a day.
+                    repeat_interval = "20h";
+                  }
+                ];
+              }
+            ];
+          };
         };
       };
 

@@ -348,7 +348,7 @@ in
       zed = {
         enableMail = config.codgician.services.postfix.enable;
         settings = {
-          ZED_EMAIL_ADDR = lib.mkIf config.codgician.services.postfix.enable "codgician@outlook.com";
+          ZED_EMAIL_ADDR = lib.mkIf config.codgician.services.postfix.enable config.codgician.services.postfix.operator;
           ZED_NOTIFY_INTERVAL_SECS = 60 * 10;
           ZED_NOTIFY_VERBOSE = true;
 

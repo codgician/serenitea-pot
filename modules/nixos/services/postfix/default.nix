@@ -29,6 +29,13 @@ in
       description = "Mailbox the relay signs in as; every service sends its mail from it.";
     };
 
+    operator = lib.mkOption {
+      type = types.str;
+      default = "codgician@outlook.com";
+      readOnly = true;
+      description = "Mailbox of the operator, where hosts report trouble.";
+    };
+
     authorizedUsers = lib.mkOption {
       type = with types; listOf str;
       default = [
