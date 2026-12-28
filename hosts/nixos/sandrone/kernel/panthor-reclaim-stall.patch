@@ -1,0 +1,45 @@
+From: serenitea-pot <noreply@localhost>
+Subject: [PATCH] drm/panthor: don't wait for GPU jobs in the shrinker
+
+A VM_BIND that has to back a BO allocates pages with the resv lock of its
+VM held. If that allocation enters reclaim, the shrinker waits up to 10
+jiffies for the jobs of each busy BO of every other VM. Meanwhile
+sync_upd_work() takes the global scheduler lock and then waits for that
+same resv lock, so that no job of any process makes progress:
+
+  VM_BIND                          sync_upd_work
+    panthor_gem_pin                  mutex_lock(sched->lock)
+      dma_resv_lock(vm A)            panthor_queue_get_syncwait_obj
+      drm_gem_get_pages                drm_gem_vmap, panthor_gem_sync
+        panthor_gem_shrinker_scan        dma_resv_lock(vm A)
+          panthor_gem_try_evict
+            wait for a job of vm B, which needs sched->lock
+
+Every wait then runs into its timeout, one after another, and the GPU
+stands still for all of them: 208 seconds in one case, with
+
+  INFO: task m2v-complete:194690 blocked for more than 120 seconds.
+  INFO: task m2v-complete:194690 is blocked on a mutex likely owned by
+        task kworker/u49:125:198864.
+  Workqueue: panthor-csf-sched sync_upd_work [panthor]
+
+Test whether a BO is idle instead, and leave busy ones for a later scan.
+
+Fixes: fb42964e2a76 ("drm/panthor: Add a GEM shrinker")
+---
+--- a/drivers/gpu/drm/panthor/panthor_gem.c
++++ b/drivers/gpu/drm/panthor/panthor_gem.c
+@@ -1505,8 +1505,11 @@
+ {
+ 	struct panthor_gem_object *bo = to_panthor_bo(obj);
+ 
+-	/* Wait was too long, skip. */
+-	if (dma_resv_wait_timeout(obj->resv, DMA_RESV_USAGE_BOOKKEEP, false, 10) <= 0)
++	/* Skip busy BOs instead of waiting for them: our caller can hold the
++	 * resv lock that sync_upd_work() is waiting for with the scheduler lock
++	 * held, and then no job completes until we return.
++	 */
++	if (!dma_resv_test_signaled(obj->resv, DMA_RESV_USAGE_BOOKKEEP))
+ 		return false;
+ 
+ 	return panthor_gem_try_evict_no_resv_wait(&bo->base, ticket);

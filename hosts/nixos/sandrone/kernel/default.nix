@@ -68,6 +68,12 @@ let
       name = "sky1-gpu-no-slc";
       patch = ./sky1-gpu-no-slc.patch;
     }
+    # Reclaims GPU memory without waiting for GPU jobs.
+    # @compass panthor-reclaim-stall
+    {
+      name = "panthor-reclaim-stall";
+      patch = ./panthor-reclaim-stall.patch;
+    }
     # Lets QEMU choose the rate of a VM's virtual timer. @compass macos-timer-in-kvm
     {
       name = "kvm-virtual-timer-rate";
