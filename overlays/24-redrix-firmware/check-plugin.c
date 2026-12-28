@@ -11,6 +11,7 @@
 #include "redrix-speaker-curve.h"
 
 #define FRAMES 16385UL
+#define SPEECH_FRAMES 48001UL
 
 struct stereo_ports {
   unsigned long input_left;
@@ -402,11 +403,25 @@ static void test_speaker_ramps(const LADSPA_Descriptor *descriptor,
   descriptor->cleanup(handle);
 }
 
+/* A 48 kHz mono recording, scaled to the level of the raw microphone. */
+static float *read_speech(const char *path) {
+  float *speech = malloc(SPEECH_FRAMES * sizeof(float));
+  FILE *file = fopen(path, "rb");
+  assert(speech && file && fseek(file, 44, SEEK_SET) == 0);
+  for (unsigned long i = 0; i < SPEECH_FRAMES; ++i) {
+    int16_t sample;
+    assert(fread(&sample, sizeof(sample), 1, file) == 1);
+    speech[i] = (float)sample / 32768.0f * 0.02f;
+  }
+  fclose(file);
+  return speech;
+}
+
 static void run_mic(const LADSPA_Descriptor *descriptor, LADSPA_Handle handle,
                     struct mic_ports ports, float **input, float **output,
                     unsigned long quantum) {
-  for (unsigned long offset = 0; offset < FRAMES; offset += quantum) {
-    unsigned long count = FRAMES - offset;
+  for (unsigned long offset = 0; offset < SPEECH_FRAMES; offset += quantum) {
+    unsigned long count = SPEECH_FRAMES - offset;
     if (count > quantum) count = quantum;
     descriptor->connect_port(handle, ports.audio.input_left, input[0] + offset);
     descriptor->connect_port(handle, ports.audio.input_right, input[1] + offset);
@@ -417,18 +432,14 @@ static void run_mic(const LADSPA_Descriptor *descriptor, LADSPA_Handle handle,
 }
 
 static void test_mic_apm(const LADSPA_Descriptor *descriptor,
-                         struct mic_ports ports) {
-  float *input[2], *reference[2], *output[2];
+                         struct mic_ports ports, float *speech) {
+  float *input[2] = { speech, calloc(SPEECH_FRAMES, sizeof(float)) };
+  float *reference[2], *output[2];
+  assert(input[1]);
   for (int channel = 0; channel < 2; ++channel) {
-    input[channel] = calloc(FRAMES, sizeof(float));
-    reference[channel] = calloc(FRAMES, sizeof(float));
-    output[channel] = calloc(FRAMES, sizeof(float));
-    assert(input[channel] && reference[channel] && output[channel]);
-    for (unsigned long i = 0; i < FRAMES; ++i) {
-      const float phase = 2 * 3.14159265358979323846f * (float)i / 48000;
-      input[channel][i] = 0.15f * (1 + sinf(7 * phase)) *
-          (sinf((channel ? 230 : 170) * phase) + 0.3f * sinf(610 * phase));
-    }
+    reference[channel] = calloc(SPEECH_FRAMES, sizeof(float));
+    output[channel] = calloc(SPEECH_FRAMES, sizeof(float));
+    assert(reference[channel] && output[channel]);
   }
   float left = 100, right = 100, latency = -1;
   LADSPA_Handle handle = descriptor->instantiate(descriptor, 48000);
@@ -442,20 +453,24 @@ static void test_mic_apm(const LADSPA_Descriptor *descriptor,
   assert(latency == 480);
   double energy = 0;
   for (int channel = 0; channel < 2; ++channel)
-    for (unsigned long i = 0; i < FRAMES; ++i) {
+    for (unsigned long i = 0; i < SPEECH_FRAMES; ++i) {
       assert(isfinite(reference[channel][i]));
       assert(fabsf(reference[channel][i]) <= 1.0f);
       if (i < 480) assert(reference[channel][i] == 0);
+      assert(reference[channel][i] == reference[0][i]);
       energy += reference[channel][i] * reference[channel][i];
     }
   assert(energy > 1.0); // A broken/missing processor must not pass by silencing.
-  const unsigned long quanta[] = {1, 31, 480, 2049, FRAMES};
+  // Only the first microphone channel counts: from here on the other is loud.
+  for (unsigned long i = 0; i < SPEECH_FRAMES; ++i)
+    input[1][i] = 0.5f * sinf(0.3f * (float)i);
+  const unsigned long quanta[] = {1, 31, 480, 2049, SPEECH_FRAMES};
   for (unsigned long q = 0; q < sizeof(quanta) / sizeof(*quanta); ++q) {
     descriptor->deactivate(handle);
     descriptor->activate(handle);
     run_mic(descriptor, handle, ports, input, output, quanta[q]);
     for (int channel = 0; channel < 2; ++channel)
-      for (unsigned long i = 0; i < FRAMES; ++i)
+      for (unsigned long i = 0; i < SPEECH_FRAMES; ++i)
         assert_close(output[channel][i], reference[channel][i]);
   }
   left = 50;
@@ -463,7 +478,7 @@ static void test_mic_apm(const LADSPA_Descriptor *descriptor,
   descriptor->deactivate(handle);
   descriptor->activate(handle);
   run_mic(descriptor, handle, ports, input, output, 113);
-  for (unsigned long i = 0; i < FRAMES; ++i) {
+  for (unsigned long i = 0; i < SPEECH_FRAMES; ++i) {
     assert_close(output[0][i], reference[0][i] * 0.1f);
     assert_close(output[1][i], reference[1][i] * sqrtf(0.1f));
   }
@@ -472,72 +487,85 @@ static void test_mic_apm(const LADSPA_Descriptor *descriptor,
   right = NAN;
   run_mic(descriptor, handle, ports, input, output, 31);
   for (int channel = 0; channel < 2; ++channel)
-    for (unsigned long i = 0; i < FRAMES; ++i) assert(output[channel][i] == 0);
+    for (unsigned long i = 0; i < SPEECH_FRAMES; ++i) assert(output[channel][i] == 0);
   left = 1000;
   right = 100;
   descriptor->deactivate(handle);
   descriptor->activate(handle);
   for (int channel = 0; channel < 2; ++channel)
-    memcpy(output[channel], input[channel], FRAMES * sizeof(float));
+    memcpy(output[channel], input[channel], SPEECH_FRAMES * sizeof(float));
   run_mic(descriptor, handle, ports, output, output, 8192);
   for (int channel = 0; channel < 2; ++channel)
-    for (unsigned long i = 0; i < FRAMES; ++i)
+    for (unsigned long i = 0; i < SPEECH_FRAMES; ++i)
       assert_close(output[channel][i], reference[channel][i]);
   descriptor->deactivate(handle);
   descriptor->cleanup(handle);
+  free(input[1]);
   for (int channel = 0; channel < 2; ++channel) {
-    free(input[channel]);
     free(reference[channel]);
     free(output[channel]);
   }
-  puts("PASS: speech APM bounded output, post-AGC volume, buffered mute, block sizes and lifecycle");
+  puts("PASS: speech APM bounded output, first channel only, post-AGC volume, buffered mute, block sizes and lifecycle");
 }
 
-static void test_mic_noise_suppression(const LADSPA_Descriptor *descriptor,
-                                       struct mic_ports ports) {
-  enum { BLOCK = 480, BLOCKS = 600, WARMUP = 300 };
-  float input[2][BLOCK], output[2][BLOCK];
-  float volume = 100;
+static float steady_noise(unsigned long frame, float random) {
+  (void)frame;
+  return random * 0.003f;
+}
+
+/* A key press every 0.2 s: a short click over a low thump. */
+static float typing_noise(unsigned long frame, float random) {
+  const float time = (float)(frame % 9600) / 48000.0f;
+  const float angle = 2 * 3.14159265358979323846f * time;
+  return 0.012f * (0.6f * random * expf(-time / 0.002f) +
+                   0.5f * sinf(2600 * angle) * expf(-time / 0.005f) +
+                   0.4f * sinf(190 * angle) * expf(-time / 0.012f));
+}
+
+/* Noise after speech, when the automatic gain is up: how much quieter it is
+ * than the input with only the fixed +20 dB gain. */
+static void test_mic_noise(const LADSPA_Descriptor *descriptor,
+                           struct mic_ports ports, float *speech,
+                           const char *name,
+                           float (*noise)(unsigned long, float),
+                           double required_attenuation) {
+  enum { BLOCK = 480, SPEECH = 100, SETTLE = 200, BLOCKS = 500 };
+  float input[BLOCK], output[2][BLOCK], volume = 100;
   LADSPA_Handle handle = descriptor->instantiate(descriptor, 48000);
   assert(handle);
-  descriptor->connect_port(handle, ports.audio.input_left, input[0]);
-  descriptor->connect_port(handle, ports.audio.input_right, input[1]);
+  descriptor->connect_port(handle, ports.audio.input_left, input);
+  descriptor->connect_port(handle, ports.audio.input_right, input);
   descriptor->connect_port(handle, ports.audio.output_left, output[0]);
   descriptor->connect_port(handle, ports.audio.output_right, output[1]);
   descriptor->connect_port(handle, ports.volume_left, &volume);
   descriptor->connect_port(handle, ports.volume_right, &volume);
   descriptor->activate(handle);
   uint32_t random_state = 719;
-  double input_energy = 0, output_energy[2] = {0, 0};
-  for (unsigned int block = 0; block < BLOCKS; ++block) {
-    for (unsigned int frame = 0; frame < BLOCK; ++frame) {
+  double input_energy = 0, output_energy = 0;
+  for (unsigned long block = 0; block < BLOCKS; ++block) {
+    for (unsigned long i = 0; i < BLOCK; ++i) {
+      const unsigned long frame = block * BLOCK + i;
       random_state = random_state * UINT32_C(1664525) + UINT32_C(1013904223);
-      const float noise = (float)(random_state >> 8) / 16777215.0f * 0.006f - 0.003f;
-      input[0][frame] = input[1][frame] = noise;
-      if (block >= WARMUP) input_energy += (double)noise * noise;
+      input[i] = block < SPEECH ? speech[frame]
+          : noise(frame, (float)(random_state >> 8) / 8388608.0f - 1.0f);
     }
     descriptor->run(handle, BLOCK);
-    if (block >= WARMUP)
-      for (unsigned int channel = 0; channel < 2; ++channel)
-        for (unsigned int frame = 0; frame < BLOCK; ++frame) {
-          const float value = output[channel][frame];
-          assert(isfinite(value));
-          output_energy[channel] += (double)value * value;
-        }
+    if (block < SETTLE) continue;
+    for (unsigned long i = 0; i < BLOCK; ++i) {
+      assert(isfinite(output[0][i]));
+      input_energy += (double)input[i] * input[i];
+      output_energy += (double)output[0][i] * output[0][i];
+    }
   }
   descriptor->deactivate(handle);
   descriptor->cleanup(handle);
-  // Require at least 6 dB attenuation versus the +20 dB compensated input,
-  // not a particular WebRTC release's adaptive output. The separate voiced
-  // test rejects a processor that merely silences everything.
-  const double compensated_energy = input_energy * 100;
-  for (unsigned int channel = 0; channel < 2; ++channel)
-    assert(output_energy[channel] < compensated_energy * 0.25);
-  puts("PASS: microphone suppresses stationary noise after adaptation");
+  const double attenuation = 10 * log10(input_energy * 100 / output_energy);
+  printf("%s after speech: %.1f dB quieter\n", name, attenuation);
+  assert(attenuation > required_attenuation);
 }
 
 int main(int argc, char **argv) {
-  assert(argc == 2);
+  assert(argc == 3);
   void *library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
   if (!library) {
     fprintf(stderr, "%s\n", dlerror());
@@ -630,8 +658,12 @@ int main(int argc, char **argv) {
   test_speaker_curve(speaker, speaker_ports);
   test_speaker_ramps(speaker, speaker_ports);
   puts("PASS: ChromeOS speaker curve and linear ramps");
-  test_mic_apm(mic, mic_ports);
-  test_mic_noise_suppression(mic, mic_ports);
+  float *speech = read_speech(argv[2]);
+  test_mic_apm(mic, mic_ports, speech);
+  test_mic_noise(mic, mic_ports, speech, "steady noise", steady_noise, 10);
+  test_mic_noise(mic, mic_ports, speech, "typing", typing_noise, 10);
+  puts("PASS: microphone removes steady noise and typing");
+  free(speech);
 
   for (int channel = 0; channel < 2; ++channel) {
     free(input[channel]);

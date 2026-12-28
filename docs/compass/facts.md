@@ -15,6 +15,14 @@ rtkit gives a process real-time scheduling only if its `RLIMIT_RTTIME` is at mos
 - Evidence: a test program with rtkit's limits ran odette's speaker filter on a tone followed by silence and was killed by signal 9 after 1.24 s; the same filter without subnormal values survived
 - Probe: `busctl get-property org.freedesktop.RealtimeKit1 /org/freedesktop/RealtimeKit1 org.freedesktop.RealtimeKit1 RTTimeUSecMax`
 
+## redrix-studio-style-mic
+
+ChromeOS cancels noise on this laptop only while **Studio-style mic** is turned on in the call panel. The library `nc-ap-dlc` then processes the first microphone channel on the CPU, after WebRTC's echo cancellation. Without it CRAS logs `effect: NoEffects`, and such a recording says nothing about ChromeOS's noise cancellation. The noise reduction in the audio DSP is gone from this laptop.
+
+- Context: 2026-12-28; HP Elite Dragonfly Chromebook (Redrix), ChromeOS 16905.24.0; CRAS source of release R154
+- Evidence: a ChromeOS machine of the same model answered `IsStyleTransferSupported` with true and had `nc-ap-dlc` installed, and had logged `effect: NoEffects` while recording on 2026-09-11; `cras/server/processor/src/lib.rs` in chromiumos/third_party/adhd; https://chromium-review.googlesource.com/c/chromiumos/overlays/board-overlays/+/8228128
+- Probe: `dbus-send --system --print-reply --dest=org.chromium.cras /org/chromium/cras org.chromium.cras.Control.IsStyleTransferSupported` on ChromeOS
+
 ## redrix-amplifier-safe-gain
 
 When the firmware holds no factory calibration for the MAX98390 speaker amplifiers, ChromeOS runs them in safe mode: all four `Digital Volume` controls at 138 (-11 dB) instead of 153 and 155. odette has no such calibration.

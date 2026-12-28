@@ -1,12 +1,18 @@
 /* System speech processing for Redrix. SPDX-License-Identifier: BSD-3-Clause */
 #include <ladspa.h>
 #include <modules/audio_processing/include/audio_processing.h>
+#include <plugin_processor.h>
+#include <xmmintrin.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
+
+// ChromeOS's noise cancellation. @compass odette-chromeos-noise-model
+extern "C" status plugin_processor_create_nc(plugin_processor **out,
+                                             const plugin_processor_config *config);
 
 namespace {
 constexpr unsigned rate = 48000;
@@ -16,10 +22,26 @@ constexpr float output_noise_ceiling_dbfs = -50.0f;
 enum Port { InputLeft, InputRight, OutputLeft, OutputRight, VolumeLeft,
             VolumeRight, Latency, PortCount };
 
+// Flush subnormal values to zero, as CRAS does. @compass rtkit-realtime-limit
+class FlushSubnormals {
+  const unsigned host_mxcsr = _mm_getcsr();
+
+public:
+  FlushSubnormals() { _mm_setcsr(host_mxcsr | 0x8040); }
+  ~FlushSubnormals() { _mm_setcsr(host_mxcsr); }
+};
+
+struct DestroyProcessor {
+  void operator()(plugin_processor *processor) const {
+    processor->ops->destroy(processor);
+  }
+};
+
 struct Microphone {
+  std::unique_ptr<plugin_processor, DestroyProcessor> noise_cancellation;
   rtc::scoped_refptr<webrtc::AudioProcessing> apm;
   std::array<float *, PortCount> ports{};
-  std::array<std::array<float, block>, 2> input{}, output{};
+  std::array<float, block> input{}, output{};
   std::array<float, 2> percent{-1, -1}, gain{};
   unsigned offset = 0;
   bool active = false;
@@ -27,14 +49,10 @@ struct Microphone {
   Microphone() : apm(webrtc::AudioProcessingBuilder().Create()) {
     if (!apm) return;
     webrtc::AudioProcessing::Config config;
-    config.pipeline.multi_channel_capture = true;
     config.echo_canceller.enabled = false; // No validated speaker reference.
     config.high_pass_filter.enabled = true;
-    config.noise_suppression.enabled = true;
-    config.noise_suppression.level =
-        webrtc::AudioProcessing::Config::NoiseSuppression::kHigh;
-    // WebRTC's capture pre-gain hard-clips before noise suppression/AGC.
-    // Apply sensitivity compensation inside AGC2, immediately before its limiter.
+    // WebRTC's capture pre-gain hard-clips. Apply sensitivity compensation
+    // inside AGC2, immediately before its limiter.
     config.gain_controller1.enabled = false;
     config.gain_controller2.enabled = true;
     config.gain_controller2.adaptive_digital.enabled = true;
@@ -48,9 +66,25 @@ struct Microphone {
   }
 
   bool initialize() {
-    const webrtc::StreamConfig stereo(rate, 2);
-    const webrtc::ProcessingConfig format = {{stereo, stereo, stereo, stereo}};
+    const plugin_processor_config config = {1, block, rate, false};
+    plugin_processor *created = nullptr;
+    if (plugin_processor_create_nc(&created, &config) != StatusOk) return false;
+    noise_cancellation.reset(created);
+    const webrtc::StreamConfig mono(rate, 1);
+    const webrtc::ProcessingConfig format = {{mono, mono, mono, mono}};
     return apm && apm->Initialize(format) == webrtc::AudioProcessing::kNoError;
+  }
+
+  bool process() {
+    const multi_slice noisy = {1, block, {input.data()}};
+    multi_slice clean = {};
+    if (noise_cancellation->ops->run(noise_cancellation.get(), &noisy, &clean) !=
+        StatusOk)
+      return false;
+    const webrtc::StreamConfig mono(rate, 1);
+    float *result = output.data();
+    return apm->ProcessStream(clean.data, mono, mono, &result) ==
+           webrtc::AudioProcessing::kNoError;
   }
 };
 
@@ -76,8 +110,8 @@ void activate(LADSPA_Handle handle) {
   mic.offset = 0;
   mic.percent = {-1, -1};
   mic.active = mic.initialize();
-  if (!mic.active) std::fputs("Redrix microphone: APM initialization failed\n", stderr);
-  // Reports the adapter's fixed buffering, not APM's internal filter delay.
+  if (!mic.active) std::fputs("Redrix microphone: initialization failed\n", stderr);
+  // Reports the adapter's fixed buffering, not the processors' internal delay.
   if (mic.ports[Latency]) *mic.ports[Latency] = block;
 }
 
@@ -86,6 +120,7 @@ void deactivate(LADSPA_Handle handle) {
 }
 
 void run(LADSPA_Handle handle, unsigned long frames) {
+  const FlushSubnormals flush;
   auto &mic = *static_cast<Microphone *>(handle);
   if (mic.ports[Latency]) *mic.ports[Latency] = block;
   for (unsigned channel = 0; channel < 2; ++channel) {
@@ -99,28 +134,24 @@ void run(LADSPA_Handle handle, unsigned long frames) {
       mic.gain[channel] = value > 0 ? std::pow(10.0f, 0.02f * (value - 100)) : 0;
     }
   }
-  if (!mic.active || !mic.ports[InputLeft] || !mic.ports[InputRight]) {
+  if (!mic.active || !mic.ports[InputLeft]) {
     for (unsigned channel = 0; channel < 2; ++channel)
       if (mic.ports[OutputLeft + channel])
         std::fill_n(mic.ports[OutputLeft + channel], frames, 0.0f);
     return;
   }
-  const webrtc::StreamConfig stereo(rate, 2);
   for (unsigned long frame = 0; frame < frames; ++frame) {
-    // Read both inputs before writing either output: supports in-place hosts.
-    for (unsigned channel = 0; channel < 2; ++channel)
-      mic.input[channel][mic.offset] = mic.ports[InputLeft + channel][frame];
+    // The noise model takes one channel; like ChromeOS, give it the first.
+    // Read it before writing either output: supports in-place hosts.
+    mic.input[mic.offset] = mic.ports[InputLeft][frame];
     for (unsigned channel = 0; channel < 2; ++channel)
       if (mic.ports[OutputLeft + channel])
         mic.ports[OutputLeft + channel][frame] =
-            mic.output[channel][mic.offset] * mic.gain[channel];
+            mic.output[mic.offset] * mic.gain[channel];
     if (++mic.offset == block) {
-      const float *input[] = {mic.input[0].data(), mic.input[1].data()};
-      float *output[] = {mic.output[0].data(), mic.output[1].data()};
-      const int result = mic.apm->ProcessStream(input, stereo, stereo, output);
       mic.offset = 0;
-      if (result != webrtc::AudioProcessing::kNoError) {
-        std::fprintf(stderr, "Redrix microphone: APM processing failed (%d)\n", result);
+      if (!mic.process()) {
+        std::fputs("Redrix microphone: processing failed\n", stderr);
         mic.active = false;
         mic.output = {};
         for (unsigned channel = 0; channel < 2; ++channel)

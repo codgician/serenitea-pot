@@ -1,10 +1,12 @@
 {
   lib,
   stdenv,
+  alsa-utils,
   fetchgit,
   fetchzip,
   gawk,
   ladspa-sdk,
+  nc-ap-dlc,
   pkg-config,
   webrtc-audio-processing,
   ...
@@ -26,6 +28,7 @@ let
   ];
   dspSources = lib.escapeShellArgs (map (name: "audio/hal/dsp/${name}.c") dspNames);
   dspObjects = lib.escapeShellArgs (map (name: "${name}.o") dspNames);
+  speech = "${alsa-utils}/share/sounds/alsa/Front_Center.wav";
 in
 stdenv.mkDerivation {
   pname = "redrix-cras-dsp";
@@ -41,7 +44,10 @@ stdenv.mkDerivation {
     gawk
     pkg-config
   ];
-  buildInputs = [ webrtc-audio-processing ];
+  buildInputs = [
+    nc-ap-dlc
+    webrtc-audio-processing
+  ];
 
   postPatch = ''
     cp ${./redrix-cras-dsp.c} redrix-cras-dsp.c
@@ -100,7 +106,7 @@ stdenv.mkDerivation {
     $CC -std=gnu11 -O2 -fPIC -c \
       "''${adapterIncludes[@]}" ${dspSources}
     $CXX -shared adapter.o microphone.o ${dspObjects} "''${webrtcLibs[@]}" \
-      -lm -Wl,-z,defs -o redrix-cras-dsp.so
+      -leffects -lm -Wl,-z,defs -o redrix-cras-dsp.so
     runHook postBuild
   '';
 
@@ -109,7 +115,7 @@ stdenv.mkDerivation {
     runHook preCheck
     $CC -std=gnu11 -Wall -Wextra -Werror -I. -I${ladspa-sdk}/include \
       ${./check-plugin.c} -ldl -lm -o check-plugin
-    ./check-plugin ./redrix-cras-dsp.so
+    ./check-plugin ./redrix-cras-dsp.so ${speech}
 
     # Include the upstream DSP, not just the adapter, in memory-safety checks.
     $CC -std=gnu11 -O1 -g -fPIC -c \
@@ -120,10 +126,11 @@ stdenv.mkDerivation {
       "''${webrtcCflags[@]}" -I${ladspa-sdk}/include \
       redrix-mic-apm.cpp -o microphone-checked.o
     $CXX -shared -fsanitize=address,undefined redrix-cras-dsp.o microphone-checked.o \
-      ${dspObjects} "''${webrtcLibs[@]}" -lm -Wl,-z,defs -o checked.so
+      ${dspObjects} "''${webrtcLibs[@]}" -leffects -lm -Wl,-z,defs -o checked.so
     $CC -std=gnu11 -O1 -g -fsanitize=address,undefined \
       -I. -I${ladspa-sdk}/include ${./check-plugin.c} -ldl -lm -o check-sanitized
-    ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./check-sanitized ./checked.so
+    ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+      ./check-sanitized ./checked.so ${speech}
     runHook postCheck
   '';
 
