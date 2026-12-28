@@ -239,13 +239,11 @@ export function loadGraph(sources: Iterable<Source>): Graph {
 }
 
 function* workingSources({ repo, principles, facts, decisions, specs }: Project): Iterable<Source> {
-  for (const [path, kind] of [[principles, "principle"], [facts, "fact"]] as const) {
-    const text = ifPresent(() => readFileSync(resolve(repo, path), "utf8"));
-    if (text !== undefined) {
-      yield { path, kind, text };
-    }
+  const text = ifPresent(() => readFileSync(resolve(repo, principles), "utf8"));
+  if (text !== undefined) {
+    yield { path: principles, kind: "principle", text };
   }
-  for (const [dir, kind] of [[decisions, "decision"], [specs, "spec"]] as const) {
+  for (const [dir, kind] of [[facts, "fact"], [decisions, "decision"], [specs, "spec"]] as const) {
     const files = ifPresent(() => readdirSync(resolve(repo, dir), { withFileTypes: true })) ?? [];
     for (const name of files.filter((file) => file.isFile() && file.name.endsWith(".md")).map((file) => file.name).sort()) {
       yield { path: `${dir}/${name}`, kind, text: readFileSync(resolve(repo, dir, name), "utf8") };

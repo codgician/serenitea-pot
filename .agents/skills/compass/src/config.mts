@@ -24,7 +24,7 @@ export function projectAt(repo: string, root: string): Project {
     root,
     goals: `${root}/goals.md`,
     principles: `${root}/principles.md`,
-    facts: `${root}/facts.md`,
+    facts: `${root}/facts`,
     decisions: `${root}/decisions`,
     specs: `${root}/specs`,
   };

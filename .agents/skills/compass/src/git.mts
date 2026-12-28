@@ -55,7 +55,7 @@ export function* revisionSources({ repo, principles, facts, decisions, specs }: 
   for (const path of paths) {
     const dir = path.endsWith(".md") ? path.slice(0, path.lastIndexOf("/")) : "";
     const kind: Kind | undefined = path === principles ? "principle"
-      : path === facts ? "fact"
+      : dir === facts ? "fact"
         : dir === decisions ? "decision"
           : dir === specs ? "spec" : undefined;
     if (kind) {

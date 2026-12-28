@@ -29,7 +29,7 @@ If `docs/principles.md` has no records yet, ask the owner for their current goal
 
 | Record | Write or update it when | Leave out |
 |---|---|---|
-| Fact, `docs/facts.md` | Verified external behavior limits a choice, a contract or how code must be written, as with a workaround | Guesses, internal details, repeated observations |
+| Fact, `docs/facts/<dependency>.md` | Verified external behavior limits a choice, a contract or how code must be written, as with a workaround | Guesses, internal details, repeated observations |
 | Decision, `docs/decisions/<slug>.md` | A lasting choice has a real cost, relies on a new external condition, moves a boundary, or replaces an earlier choice | Routine fixes, refactors, work logs |
 | Spec, `docs/specs/<area>.md` | What a user or consumer can rely on changes, including failure and compatibility behavior | Fixes that restore an existing promise, private changes |
 | Principle, `docs/principles.md` | The owner approves a lasting priority | Anything the owner has not approved |

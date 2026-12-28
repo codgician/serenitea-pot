@@ -1,0 +1,15 @@
+# Muse Glimmer
+
+## glimmer-engine-speed
+
+On the same card with the same prompts, engines for Muse Glimmer 1.5 30B differ several times in speed. With 1, 4 and 8 streams of short coding prompts, Seppia with the NVFP4 weights writes about 200, 280 and 320 tokens per second, vLLM with the same weights 200, 690 and 1,010, NInfer with INT4 210, 640 and 1,060, and QEngine with INT4 355, 990 and 1,460. When four or eight agents take turns on histories of 20,000 to 90,000 tokens, Seppia finishes 19 to 25 turns per minute, vLLM 58 and 73, NInfer 60 to 77, and QEngine 125 to 150. Larger prompt chunks (`--itl-target-ms 300`) together with 16 restore points (`--checkpoint-slots 16`) raise Seppia from 25 turns to between 32 and 37 with four agents and halve its slowest first tokens. With eight agents they bring no speed and double the slowest first tokens to 24 to 30 seconds. Neither setting helps on its own. Version 0.8.6 is no faster, and with eight streams Seppia gains nothing from drafts: it stays near 320 tokens per second with and without them. Upstream's own figures for this model flatten as well: 317, 344 and 475 with 1, 4 and 8 streams on an RTX PRO 6000. A power limit of 425 W instead of 350 W changes QEngine's speed by at most 3 %.
+
+- Context: 2026-12-28; RTX 4090 D 48 GB at 350 W; Seppia 0.8.5 and 0.8.6, vLLM nightly 20a55dfe, NInfer image of 2026-12-21, QEngine 2.7.0; speculative decoding on in each, refusals removed in each
+- Evidence: a benchmark on paimon with fixed histories; two runs with and without the tuning of Seppia, which differed by up to a quarter; the README of <https://github.com/sfumato-ai/seppia> for upstream's figures
+
+## glimmer-engine-quality
+
+For Muse Glimmer 1.5 30B, Seppia with the NVFP4 weights and QEngine with INT4 answer single questions equally well, including research mathematics, hard programming contests and questions about long texts. In long agent runs Seppia is probably slightly better. Of 83 bugs in open-source projects, with at most 80 turns each, it fixed 65 and 61 in two rounds. QEngine fixed 59, 56 and 57, or 59 and 61 without the removal of refusals. vLLM fixed 56 with the very weights that Seppia uses, so INT4 does not explain the difference, and its cause is unknown. Prompts, sampling and the prefix cache of QEngine are ruled out. Rounds of the same setup differ by several bugs, so a single one cannot rank two engines. The reasoning effort matters more than the engine: with at most 200 turns, QEngine fixed 48 at `medium`, 59 at `high`, and 64 and 59 at `xhigh`.
+
+- Context: 2026-12-27; RTX 4090 D 48 GB; Seppia 0.8.5, QEngine 2.7.0, vLLM nightly 20a55dfe; effort `high` and refusals removed in each unless noted
+- Evidence: tasks of SWE-bench Verified in an agent loop on paimon, judged by the tests of each project; the lead of Seppia's two rounds over QEngine's three, or over vLLM's one, would arise by chance in 2 % of cases, that of its second round alone in 26 %; 329 questions from AIME, HMMT, arXivMath, LiveCodeBench and LongBench v2, of which Seppia answered 253 and QEngine 268, or 251 and 249 without the answers that a length limit cut short

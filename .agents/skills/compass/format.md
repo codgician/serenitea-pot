@@ -10,14 +10,14 @@
 
 ```text
 docs/
-  goals.md             # goals and scope; free-form, not records
-  principles.md        # lasting priorities approved by the owner
-  facts.md             # verified external observations
-  decisions/<slug>.md  # one file per active decision
-  specs/<area>.md      # current contracts, grouped by consumer-facing area
+  goals.md               # goals and scope; free-form, not records
+  principles.md          # lasting priorities approved by the owner
+  facts/<dependency>.md  # verified external observations, grouped by what they depend on
+  decisions/<slug>.md    # one file per active decision
+  specs/<area>.md        # current contracts, grouped by consumer-facing area
 ```
 
-Compass reads only these files. Files in subdirectories of `decisions/` and `specs/` are ignored. `.compass/` holds the local `inbox.md` and `feedback.md` and stays out of Git.
+Compass reads only these files. Files in subdirectories of `facts/`, `decisions/` and `specs/` are ignored. `.compass/` holds the local `inbox.md` and `feedback.md` and stays out of Git.
 
 Records describe the present. When a decision is replaced, its file is removed in the same change and the new decision names it in `supersedes`. Git keeps the old text. IDs of retired records are never reused.
 
@@ -33,7 +33,7 @@ Principle, in `principles.md`:
 - Boundary: <where the priority stops or what gives way>
 ```
 
-Fact, in `facts.md`:
+Fact, in `facts/<dependency>.md`. The dependency is the software, service or hardware whose change could make the fact wrong:
 
 ```markdown
 ## <dependency>-<topic>
