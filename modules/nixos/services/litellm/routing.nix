@@ -48,6 +48,7 @@ let
   # is tried first in LiteLLM): subscriptions/quotas before metered APIs.
   tierOrder = [
     "google-ai-plan"
+    "antigravity"
     "claude-oauth"
     "claude-api"
     "github"
