@@ -21,6 +21,7 @@
     {
       codgician.codgi = {
         dev.nix.enable = true;
+        ghostty.enable = true;
         git.enable = true;
         pwsh.enable = true;
         ssh.enable = true;
@@ -45,9 +46,9 @@
 
   system.defaults = {
     dock = {
-      launchanim = false;
-      magnification = false;
-      mineffect = "scale";
+      largesize = 128;
+      tilesize = 64;
+      magnification = true;
       persistent-apps = [
         "/System/Applications/Apps.app"
         "/System/Cryptexes/App/System/Applications/Safari.app"
@@ -73,15 +74,23 @@
       AppleTemperatureUnit = "Celsius";
       AppleMeasurementUnits = "Centimeters";
       AppleMetricUnits = 1;
-      NSAutomaticWindowAnimationsEnabled = false;
-      NSScrollAnimationEnabled = false;
     };
+
+    CustomUserPreferences."com.apple.assistant.support"."Assistant Enabled" = false; # Siri
 
     SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false; # @compass macos-guest-upgrade
 
-    # @compass raiden-ei-partial-sip
-    CustomSystemPreferences."/Library/Preferences/com.apple.security.libraryvalidation.plist".DisableLibraryValidation =
-      true;
+    CustomSystemPreferences = {
+      # @compass macos-on-libvirt
+      "/Library/Preferences/com.apple.SoftwareUpdate" = {
+        AutomaticDownload = false;
+        CriticalUpdateInstall = false;
+        SplatEnabled = false; # Background Security Improvements
+      };
+
+      # @compass raiden-ei-partial-sip
+      "/Library/Preferences/com.apple.security.libraryvalidation.plist".DisableLibraryValidation = true;
+    };
   };
 
   system.stateVersion = 7;
