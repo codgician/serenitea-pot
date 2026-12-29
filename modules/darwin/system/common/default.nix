@@ -36,9 +36,12 @@ in
       promptInit = "";
     };
 
-    # Unlock country-specific restrictions
-    system.defaults.CustomSystemPreferences = {
-      "/Library/Preferences/.GlobalPreferences.plist".Country = "US";
+    system.defaults = {
+      # Unlock country-specific restrictions
+      CustomSystemPreferences."/Library/Preferences/.GlobalPreferences.plist".Country = "US";
+
+      # Liquid Glass slider: 0 is clear, 1 is fully tinted
+      CustomUserPreferences.NSGlobalDomain.NSGlassTintAmount = 0.5;
     };
   };
 }
