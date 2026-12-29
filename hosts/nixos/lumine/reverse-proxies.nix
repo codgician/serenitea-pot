@@ -39,7 +39,6 @@ in
         dsh-web = {
           proxyPass = nahida;
           locations."/".extraConfig = ''
-            access_log off;
             proxy_buffering off;
           '';
         };

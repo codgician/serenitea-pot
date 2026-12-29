@@ -6,9 +6,20 @@ let
 in
 {
   codgician.services.nginx.reverseProxies = {
-    bubbles.domains = [ "bubbles.${zone}" ];
+    bubbles = {
+      domains = [ "bubbles.${zone}" ];
+      # @compass nginx-logs-omit-secrets
+      secretQuery = true;
+    };
 
-    hass.domains = [ "hass.${zone}" ];
+    hass = {
+      domains = [ "hass.${zone}" ];
+      # @compass nginx-logs-omit-secrets
+      secretPaths = [
+        "/api/webhook/"
+        "/api/hassio_ingress/"
+      ];
+    };
 
     saw = {
       domains = [ "saw.${zone}" ];

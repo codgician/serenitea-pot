@@ -49,16 +49,20 @@ let
     ]
   );
 
+  # @compass nginx-logs-omit-secrets
   start = pkgs.writeShellScript "dsh-web-start" ''
     umask 027
     page=${lib.escapeShellArg launchPage}
     exec > >(
       while IFS= read -r line; do
-        printf '%s\n' "$line"
         case $line in
           "dsh web: https://"*)
             printf '<!doctype html><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=%s">\n' \
               "''${line#"dsh web: "}" >"$page.tmp" && mv -f "$page.tmp" "$page"
+            printf '%s\n' "''${line%%\?*}"
+            ;;
+          *)
+            printf '%s\n' "$line"
             ;;
         esac
       done
@@ -67,8 +71,6 @@ let
   '';
 
   proxyConfig = ''
-    # dsh's launch URL carries a process credential.
-    access_log off;
     proxy_cookie_flags ~^dsh-auth- secure;
     proxy_buffering off;
   '';
@@ -143,7 +145,6 @@ in
             alias = launchPage;
             extraConfig = ''
               internal;
-              access_log off;
               default_type text/html;
               add_header Cache-Control "no-store" always;
             '';

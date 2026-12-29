@@ -14,10 +14,7 @@ let
   nginxGeoAccessLogPath = "/var/log/nginx/access-geo.json";
   geoIpDatabase = "${pkgs.unstable.dbip-city-lite}/share/dbip/dbip-city-lite.mmdb";
 
-  # Nginxlog exporter log format matching our nginx config
-  # IMPORTANT: We use mapped variables that convert "-" to "0" for numeric fields
-  # because nginx outputs "-" when there's no upstream (e.g., static files, errors)
-  # Format: $remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $upstream_time_or_zero $request_length $server_name
+  # Pattern matching `log_format access` in `modules/nixos/services/nginx`.
   nginxlogFormat = "$remote_addr - $remote_user [$time_local] \"$request\" $status $body_bytes_sent \"$http_referer\" \"$http_user_agent\" $request_time $upstream_response_time $request_length $server_name";
 in
 {
@@ -234,26 +231,13 @@ in
   # Security: bind nginx exporter to localhost only
   services.prometheus.exporters.nginx.listenAddress = "127.0.0.1";
 
-  # Configure nginx to write access logs with the appropriate format
-  # Note: commonHttpConfig is evaluated BEFORE appendHttpConfig in nginx config generation
-  # So map directives and log_format must be in commonHttpConfig, and access_log in appendHttpConfig
   # Lumine appends the client address to X-Forwarded-For over the WireGuard network.
   # Trust this explicitly selected WireGuard range to restore $remote_addr for access logs and GeoIP.
   codgician.services.nginx.trustedProxies = [ "192.168.254.0/23" ];
   services.nginx = {
     additionalModules = [ pkgs.nginxModules.geoip2 ];
 
-    # Define map directive to convert "-" to "0" for upstream_response_time
-    # This is needed because nginx outputs "-" when there's no upstream (static files, errors, etc.)
-    # The nginxlog exporter parser expects numeric values and fails on "-"
-    # Also define log format here (commonHttpConfig comes before appendHttpConfig)
     commonHttpConfig = ''
-      # Map upstream_response_time: convert "-" to "0" for metrics parsing
-      map $upstream_response_time $upstream_time_or_zero {
-        "-" 0;
-        default $upstream_response_time;
-      }
-
       # Resolve both IPv4 and IPv6 addresses from the immutable unstable
       # DB-IP City Lite MMDB. Unknown/private addresses remain explicit.
       geoip2 ${geoIpDatabase} {
@@ -263,11 +247,6 @@ in
         $geoip_latitude default=0 location latitude;
         $geoip_longitude default=0 location longitude;
       }
-
-      log_format metrics '$remote_addr - $remote_user [$time_local] '
-                        '"$request" $status $body_bytes_sent '
-                        '"$http_referer" "$http_user_agent" '
-                        '$request_time $upstream_time_or_zero $request_length $server_name';
 
       log_format geography escape=json '{'
         '"timestamp":"$time_iso8601",'
@@ -279,7 +258,7 @@ in
         '"longitude":"$geoip_longitude",'
         '"method":"$request_method",'
         '"host":"$server_name",'
-        '"uri":"$uri",'
+        '"uri":"$log_path",'
         '"status":$status,'
         '"request_time":$request_time,'
         '"upstream_time":$upstream_time_or_zero,'
@@ -288,12 +267,15 @@ in
       '}';
     '';
 
-    # Then use the log format (appendHttpConfig comes after commonHttpConfig)
     appendHttpConfig = ''
-      access_log ${nginxAccessLogPath} metrics;
       access_log ${nginxGeoAccessLogPath} geography;
     '';
   };
+
+  services.logrotate.settings.nginx.files = [
+    "/var/log/nginx/*.log"
+    nginxGeoAccessLogPath
+  ];
 
   # Persist nginx logs
   codgician.system.impermanence.extraItems = [

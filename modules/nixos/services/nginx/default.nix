@@ -42,6 +42,8 @@ let
       anubis
       https
       robots
+      secretQuery
+      secretPaths
       ;
     authelia = site.authelia != null;
   }) (lib.filterAttrs (_: site: site.proxyPass != null) cfg.reverseProxies);
@@ -65,6 +67,8 @@ let
       anubis.enable = false;
       https = true;
       robots = "";
+      secretQuery = false;
+      secretPaths = [ ];
     };
   };
 
@@ -81,6 +85,34 @@ let
       (root.proxyPass or null) != null || root ? root || root ? alias || root ? return;
   declared = landing // served;
   vhosts = lib.filterAttrs (_: vhost: vhost.domains != [ ] && hasRoot vhost) declared;
+
+  sortedSecretPaths =
+    vhost: lib.sort (a: b: lib.stringLength a > lib.stringLength b) (lib.unique vhost.secretPaths);
+
+  redactedPathRules = lib.concatLists (
+    lib.mapAttrsToList (
+      _: vhost:
+      let
+        serverName = builtins.head vhost.domains;
+      in
+      map (prefix: ''"~^(?s)${lib.escapeRegex serverName} ${lib.escapeRegex prefix}." '${prefix}***';'') (
+        sortedSecretPaths vhost
+      )
+    ) vhosts
+  );
+
+  redactedRefererRules = lib.concatLists (
+    lib.mapAttrsToList (
+      _: vhost:
+      lib.concatMap (
+        domain:
+        map (
+          prefix:
+          ''"~*^(?s)(?<origin>https?://${lib.escapeRegex domain}(?::[0-9]+)?${lib.escapeRegex prefix})." "''${origin}***";''
+        ) (sortedSecretPaths vhost)
+      ) vhost.domains
+    ) vhosts
+  );
 
   locationModule = {
     freeformType = with types; attrsOf anything;
@@ -244,6 +276,18 @@ let
         default = "";
         description = ''
           Content of `/robots.txt`.
+        '';
+      };
+
+      secretQuery = lib.mkEnableOption "treating the site's query parameters as credentials";
+
+      secretPaths = lib.mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        example = [ "/api/webhook/" ];
+        description = ''
+          Path prefixes after which the remainder of the path is a credential,
+          masked with `***` in access logs and Referer fields.
         '';
       };
 
@@ -438,6 +482,10 @@ let
     quic = true;
     kTLS = true;
     acmeRoot = null;
+    # @compass nginx-logs-omit-secrets
+    extraConfig = lib.optionalString (vhost.secretQuery || vhost.secretPaths != [ ]) ''
+      error_log stderr crit;
+    '';
   };
 in
 {
@@ -511,6 +559,15 @@ in
             nginx: reverseProxies.${name}.authelia needs `users` or `groups`, or `anyone = true`, and not both.
           '';
         }) cfg.reverseProxies
+        ++ lib.mapAttrsToList (name: site: {
+          assertion = lib.all (
+            prefix:
+            prefix != "" && lib.hasPrefix "/" prefix && !lib.hasInfix "?" prefix && !lib.hasInfix "'" prefix
+          ) site.secretPaths;
+          message = ''
+            nginx: reverseProxies.${name}.secretPaths entries must start with "/" and contain no query string.
+          '';
+        }) cfg.reverseProxies
         ++ lib.concatLists (
           lib.mapAttrsToList (name: vhost: [
             {
@@ -542,13 +599,51 @@ in
         recommendedProxySettings = true;
         statusPage = true;
 
-        commonHttpConfig = lib.mkAfter (
-          lib.optionalString (cfg.trustedProxies != [ ]) ''
-            ${lib.concatMapStringsSep "\n" (proxy: "set_real_ip_from ${proxy};") cfg.trustedProxies}
-            real_ip_header X-Forwarded-For;
-            real_ip_recursive on;
-          ''
-        );
+        commonHttpConfig = lib.mkMerge [
+          (lib.mkBefore ''
+            # @compass nginx-logs-omit-secrets
+            map $upstream_response_time $upstream_time_or_zero {
+              "-" 0;
+              default $upstream_response_time;
+            }
+
+            map "$server_name $uri" $redacted_path {
+              ${lib.concatStringsSep "\n  " redactedPathRules}
+              default "";
+            }
+
+            map $request_uri $request_path {
+              "~^(?<path>[^?]*)" $path;
+            }
+
+            map $redacted_path $log_path {
+              "" $request_path;
+              default $redacted_path;
+            }
+
+            map $http_referer $log_referer {
+              "" "-";
+              ${lib.concatStringsSep "\n  " redactedRefererRules}
+              "~^(?<page>[^?]*)" $page;
+            }
+
+            log_format access '$remote_addr - $remote_user [$time_local] '
+                              '"$request_method $log_path $server_protocol" $status $body_bytes_sent '
+                              '"$log_referer" "$http_user_agent" '
+                              '$request_time $upstream_time_or_zero $request_length $server_name';
+          '')
+          (lib.mkAfter (
+            lib.optionalString (cfg.trustedProxies != [ ]) ''
+              ${lib.concatMapStringsSep "\n" (proxy: "set_real_ip_from ${proxy};") cfg.trustedProxies}
+              real_ip_header X-Forwarded-For;
+              real_ip_recursive on;
+            ''
+          ))
+        ];
+
+        appendHttpConfig = lib.mkBefore ''
+          access_log /var/log/nginx/access.log access;
+        '';
 
         # The host's own resolver, which knows the names of the local network.
         resolver = {
