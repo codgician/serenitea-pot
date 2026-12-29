@@ -2,7 +2,7 @@
 date: 2026-12-27
 principles: [upstream-first]
 facts: [macos-24-mhz-timer]
-depends: [macos-on-libvirt]
+depends: [hardware-patches-in-overlays, macos-on-libvirt]
 ---
 
 # macos-timer-in-kvm

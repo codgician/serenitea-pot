@@ -1,0 +1,119 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: codgician <15964984+codgician@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 01:33:33 +0800
+Subject: [PATCH] Have the vmapple machine's timer count at 24 MHz under KVM,
+ too
+
+macOS takes this rate of Apple silicon's timer for granted. KVM gives a guest
+the host's timer, but a host kernel with KVM_CAP_ARM_VIRTUAL_TIMER_RATE can
+have it count at another rate. CNTFRQ_EL0 keeps the host's, so a field of the
+config block tells the firmware. On other host kernels a warning says that
+macOS will misjudge time.
+---
+ hw/vmapple/cfg.c     |  8 +++++++-
+ hw/vmapple/vmapple.c | 35 +++++++++++++++++++++++++++++++++++
+ 2 files changed, 42 insertions(+), 1 deletion(-)
+
+diff --git a/hw/vmapple/cfg.c b/hw/vmapple/cfg.c
+index 50dbb41399..12882cd10f 100644
+--- a/hw/vmapple/cfg.c
++++ b/hw/vmapple/cfg.c
+@@ -44,7 +44,12 @@ typedef struct VMAppleCfg {
+     uint8_t pad3[2];
+     MACAddr mac_bt0;          /* 0x058 */
+     uint8_t pad4[2];
+-    uint8_t reserved[0xa0];   /* 0x060 */
++    /*
++     * Not Apple's: the virtual counter's rate in Hz where it isn't the one in
++     * CNTFRQ_EL0, for Ambrosia. EL0 then has it from CNTVCTSS_EL0 only.
++     */
++    uint32_t timer_hz;        /* 0x060 */
++    uint8_t reserved[0x9c];   /* 0x064 */
+     uint32_t cpu_ids[0x80];   /* 0x100 */
+     uint8_t scratch[0x200];   /* 0x300 */
+     char serial[32];          /* 0x500 */
+@@ -159,6 +164,7 @@ static const Property vmapple_cfg_properties[] = {
+     DEFINE_PROP_UINT32("run_installer1", VMAppleCfgState, cfg.run_installer1, 0),
+     DEFINE_PROP_UINT32("run_installer2", VMAppleCfgState, cfg.run_installer2, 0),
+     DEFINE_PROP_UINT32("rnd", VMAppleCfgState, cfg.rnd, 0),
++    DEFINE_PROP_UINT32("timer-hz", VMAppleCfgState, cfg.timer_hz, 0),
+     DEFINE_PROP_MACADDR("mac-en0", VMAppleCfgState, cfg.mac_en0),
+     DEFINE_PROP_MACADDR("mac-en1", VMAppleCfgState, cfg.mac_en1),
+     DEFINE_PROP_MACADDR("mac-wifi0", VMAppleCfgState, cfg.mac_wifi0),
+diff --git a/hw/vmapple/vmapple.c b/hw/vmapple/vmapple.c
+index f48725ff6c..6bbca1b57e 100644
+--- a/hw/vmapple/vmapple.c
++++ b/hw/vmapple/vmapple.c
+@@ -74,6 +74,7 @@ struct VMAppleMachineState {
+     MemoryRegion fw_mr;
+     MemoryRegion ecam_alias;
+     uint64_t uuid;
++    uint32_t timer_hz; /* where it isn't the one in CNTFRQ_EL0 */
+     /* The room past RAM (vmapple_pool_room) */
+     uint64_t pool_room_base;
+     uint64_t pool_room_size;
+@@ -82,6 +83,16 @@ struct VMAppleMachineState {
+ #define TYPE_VMAPPLE_MACHINE   MACHINE_TYPE_NAME("vmapple")
+ OBJECT_DECLARE_SIMPLE_TYPE(VMAppleMachineState, VMAPPLE_MACHINE)
+ 
++/* The rate of Apple silicon's system counter, which macOS takes for granted */
++#define VMAPPLE_TIMER_HZ (24 * 1000 * 1000)
++
++/*
++ * Not upstream's: args[0] is the rate in Hz of the VM's virtual timer, set
++ * before its first vCPU. CNTFRQ_EL0, the physical counter, CNTVCT_EL0 at EL0
++ * and KVM_REG_ARM_TIMER_CNT keep the host's.
++ */
++#define KVM_CAP_ARM_VIRTUAL_TIMER_RATE 0x24000000
++
+ /* Number of external interrupt lines to configure the GIC with */
+ #define NUM_IRQS 256
+ 
+@@ -226,6 +237,7 @@ static bool create_cfg(VMAppleMachineState *vms, MemoryRegion *mem,
+     qdev_prop_set_uint64(vms->cfg, "ecid", vms->uuid);
+     qdev_prop_set_uint64(vms->cfg, "ram-size", machine->ram_size);
+     qdev_prop_set_uint32(vms->cfg, "rnd", rnd);
++    qdev_prop_set_uint32(vms->cfg, "timer-hz", vms->timer_hz);
+ 
+     if (!sysbus_realize_and_unref(cfg, errp)) {
+         error_prepend(errp, "Error creating vmapple cfg device: ");
+@@ -514,6 +526,28 @@ static void vmapple_pool_room(VMAppleMachineState *vms, MachineState *machine)
+     vms->pool_room_size = end > base ? QEMU_ALIGN_DOWN(end - base, GiB) : 0;
+ }
+ 
++/*
++ * KVM gives a guest the host's counter, at the host's rate. Have it count at
++ * the rate macOS takes for granted, which only a patched host kernel can do.
++ */
++static void vmapple_set_timer_rate(VMAppleMachineState *vms)
++{
++    uint64_t host_hz;
++
++    asm volatile("mrs %0, cntfrq_el0" : "=r" (host_hz));
++    if (host_hz == VMAPPLE_TIMER_HZ) {
++        return;
++    }
++    if (kvm_vm_enable_cap(kvm_state, KVM_CAP_ARM_VIRTUAL_TIMER_RATE, 0,
++                          VMAPPLE_TIMER_HZ)) {
++        warn_report("vmapple: macOS will misjudge time: its timer counts at "
++                    "%" PRIu64 " Hz, and the host kernel has no "
++                    "KVM_CAP_ARM_VIRTUAL_TIMER_RATE", host_hz);
++        return;
++    }
++    vms->timer_hz = VMAPPLE_TIMER_HZ;
++}
++
+ static void mach_vmapple_init(MachineState *machine)
+ {
+     VMAppleMachineState *vms = VMAPPLE_MACHINE(machine);
+@@ -549,6 +583,7 @@ static void mach_vmapple_init(MachineState *machine)
+      */
+     if (kvm_enabled()) {
+         kvm_arm_forward_smccc_range(0xc1000000, 0x100, &error_fatal);
++        vmapple_set_timer_rate(vms);
+     }
+     for (n = 0; n < possible_cpus->len; n++) {
+         Object *cpu;
+-- 
+2.56.1
+

@@ -2,8 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>Identity</key>
-	<string>Macmini9,1</string>
+	<!-- The model that macOS says it runs on. @compass raiden-ei-poses-as-mac -->
+	<key>DeviceTree</key>
+	<dict>
+		<key>/</key>
+		<dict>
+			<key>model</key>
+			<string>Macmini9,1</string>
+		</dict>
+		<key>/product</key>
+		<dict>
+			<key>product-name</key>
+			<string>Mac mini</string>
+			<key>product-soc-name</key>
+			<string>Apple M1</string>
+		</dict>
+	</dict>
 	<!-- The SIP flags: changes to protected files, and attaching to any process. @compass raiden-ei-partial-sip -->
 	<key>CsrActiveConfig</key>
 	<integer>0x6</integer>
@@ -21,17 +35,17 @@
 				<data>IHgI1d8/A9UBdDjVIkIb1T8AQPIBLECzILxAkgAAn5rAA1/W</data>
 			</dict>
 		</array>
-		<key>VmmHide</key>
+		<!-- Has a driver of reims-vgpu-guest tell the services of an Apple Account that this is no VM. @compass raiden-ei-poses-as-mac -->
+		<key>Redirect</key>
 		<array>
-			<string>adid</string>
-			<string>akd</string>
-			<string>fairplayd</string>
-			<string>fairplaydeviceidentityd</string>
-			<string>apsd</string>
-			<string>identityservicesd</string>
-			<string>imagent</string>
-			<string>callservicesd</string>
-			<string>avconferenced</string>
+			<dict>
+				<key>Identifier</key>
+				<string>com.apple.kernel</string>
+				<key>Sysctl</key>
+				<string>kern.hv_vmm_present</string>
+				<key>To</key>
+				<string>_rgfx_vm_present</string>
+			</dict>
 		</array>
 	</dict>
 </dict>

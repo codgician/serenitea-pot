@@ -1,12 +1,12 @@
 ---
 date: 2026-12-26
 facts: [libvirt-vmapple-no-pci, libvirtd-kills-unreadable-guest, macos-guest-disk-growth, macos-guest-upgrade, macos-power-button-at-login, reims-vgpu-compile-process]
-depends: [packages-in-nur]
+depends: [hardware-patches-in-overlays, packages-in-nur]
 ---
 
 # macos-on-libvirt
 
-**Choice.** raiden-ei, an arm64 macOS machine, runs on sandrone under libvirt and is declared with NixVirt, like the virtual machines of fischl and jahoda. All non-Proxmox hosts then manage virtual machines in the same way. Its QEMU, GPU and firmware come from nur-packages, and so do the drivers that macOS loads for this GPU.
+**Choice.** raiden-ei, an arm64 macOS machine, runs on sandrone under libvirt and is declared with NixVirt, like the virtual machines of fischl and jahoda. All non-Proxmox hosts then manage virtual machines in the same way. Its QEMU, GPU and firmware come from nur-packages, with the patches that sandrone's hardware needs, and so do the drivers that macOS loads for this GPU.
 
 Its directory keeps the layout of reims-ctl, which made the machine and which alone can upgrade its macOS. The upgrade, the snapshots and the way back therefore are reims-ctl's own commands, and `raiden-ei-ctl` runs them while the machine is off. The patches for the installed macOS stay beside the disk, not in this repository, and are put into the boot bundle at each start, so that a disk and its patches always belong together.
 

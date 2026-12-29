@@ -5,13 +5,8 @@
   ...
 }:
 let
-  inherit (pkgs.nur.repos.codgician)
-    ambrosia
-    mali-panvk
-    qemu-reims-vgpu
-    reims-ctl
-    reims-vgpu-guest
-    ;
+  inherit (pkgs) ambrosia-cix qemu-reims-vgpu-cix reims-ctl-cix;
+  inherit (pkgs.nur.repos.codgician) mali-panvk reims-vgpu-guest;
 
   # Laid out as reims-ctl does it. config.cpio there has the patches that the
   # macOS on the disk boots with. @compass macos-on-libvirt
@@ -29,10 +24,11 @@ let
           exit 1
         fi
         ${lib.getExe reims-vgpu-guest.makeAmbrosiaBundle} "$images/cache/boot.cpio" \
-          ${./raiden-ei.plist} "$images/config.cpio" || exit
+          ${./raiden-ei.plist} ${config.sops.secrets."raiden-ei-identity".path} \
+          "$images/config.cpio" || exit
         ;;
     esac
-    exec ${lib.getExe qemu-reims-vgpu} "$@"
+    exec ${lib.getExe qemu-reims-vgpu-cix} "$@"
   '';
 
   # reims-ctl for that directory, as the user that QEMU runs as and that owns it:
@@ -46,7 +42,7 @@ let
         exit 1
       fi
       exec sudo -u qemu-libvirtd env HOME=${images}/reims-ctl \
-        ${lib.getExe reims-ctl} "$@"
+        ${lib.getExe reims-ctl-cix} "$@"
     '';
   };
 in
@@ -54,7 +50,7 @@ in
   codgician.virtualization.libvirt.enable = true; # @compass macos-on-libvirt
   environment.systemPackages = [
     raiden-ei-ctl
-    reims-ctl
+    reims-ctl-cix
   ];
 
   virtualisation.libvirtd.qemu = {
@@ -80,12 +76,15 @@ in
 
   # raiden-ei, a macOS machine.
   sops.secrets."raiden-ei-ecid" = { };
+  # Its serial numbers and addresses, as a configuration of the firmware's.
+  # @compass raiden-ei-poses-as-mac
+  sops.secrets."raiden-ei-identity".owner = "qemu-libvirtd";
   sops.templates."raiden-ei.xml" = {
     content =
       let
         values = {
           ecid = config.sops.placeholder."raiden-ei-ecid";
-          firmware = "${ambrosia}/share/ambrosia/ambrosia.bin";
+          firmware = "${ambrosia-cix}/share/ambrosia/ambrosia.bin";
           panvk = "${mali-panvk}/share/vulkan/icd.d/panfrost_icd.aarch64.json";
           qemu = "${raiden-ei-qemu}";
         };
