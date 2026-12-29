@@ -1,0 +1,49 @@
+From: serenitea-pot <noreply@localhost>
+Subject: [PATCH] media: videobuf2-dma-sg: don't compact memory for large chunks
+
+vb2_dma_sg_alloc_compacted() fills a buffer with the largest chunks it can
+get, and lets the page allocator reclaim and compact memory for each. Where
+memory is fragmented, a chunk goes through every order that fails, each
+after a compaction, until it finds one that is free:
+
+  try_to_compact_pages
+  __alloc_pages_direct_compact
+  vb2_dma_sg_alloc
+  __vb2_queue_alloc
+  vb2_core_reqbufs
+
+A 4K decoder on a CIX P1 begins with 8 buffers of 8100 KiB. With 64 GB of
+memory full of page cache and virtual machines, they took 313 and 370 ms.
+When a virtual machine began several videos at once, compaction took 6.3
+seconds, too long for its guest, which gave up.
+
+A device behind this allocator takes buffers of scattered pages anyway, so
+only take larger chunks that are free. The same buffers then take 5 and
+6 ms. kswapd and kcompactd are still woken to make larger ones.
+---
+--- a/drivers/media/common/videobuf2/videobuf2-dma-sg.c
++++ b/drivers/media/common/videobuf2/videobuf2-dma-sg.c
+@@ -60,6 +60,7 @@
+ static int vb2_dma_sg_alloc_compacted(struct vb2_dma_sg_buf *buf,
+ 		gfp_t gfp_flags)
+ {
++	gfp_t gfp = GFP_KERNEL | __GFP_ZERO | __GFP_NOWARN | gfp_flags;
+ 	unsigned int last_page = 0;
+ 	unsigned long size = buf->size;
+ 
+@@ -75,8 +76,13 @@
+ 
+ 		pages = NULL;
+ 		while (!pages) {
+-			pages = alloc_pages(GFP_KERNEL | __GFP_ZERO |
+-					__GFP_NOWARN | gfp_flags, order);
++			/*
++			 * Larger chunks only make for fewer entries in the
++			 * table. Take those that are free, but do not reclaim
++			 * or move memory for them.
++			 */
++			pages = alloc_pages(order ? gfp & ~__GFP_DIRECT_RECLAIM :
++					    gfp, order);
+ 			if (pages)
+ 				break;
+ 

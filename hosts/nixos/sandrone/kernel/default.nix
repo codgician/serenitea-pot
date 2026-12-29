@@ -74,6 +74,12 @@ let
       name = "panthor-reclaim-stall";
       patch = ./panthor-reclaim-stall.patch;
     }
+    # Makes video buffers without moving memory for them.
+    # @compass videobuf2-compaction-stall
+    {
+      name = "vb2-dma-sg-stall";
+      patch = ./vb2-dma-sg-stall.patch;
+    }
     # Lets QEMU choose the rate of a VM's virtual timer. @compass macos-timer-in-kvm
     {
       name = "kvm-virtual-timer-rate";
