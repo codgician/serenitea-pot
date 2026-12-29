@@ -1,14 +1,14 @@
-import { sessionStart, stopProblem } from "../src/hook.mts";
+import { runHook } from "./run-hook.ts";
 
 // The parts of pi's extension API used here. Declared locally so this file needs no packages.
 type Context = { cwd: string };
 type Message = { customType: string; content: string; display: boolean };
 type Pi = {
   on(event: "session_start" | "session_compact", handler: () => void): void;
-  on(event: "before_agent_start", handler: (event: unknown, ctx: Context) => { message: Message } | undefined): void;
+  on(event: "before_agent_start", handler: (event: unknown, ctx: Context) => Promise<{ message: Message } | undefined>): void;
   on(
     event: "agent_before_settle",
-    handler: (event: { entries: unknown[] }, ctx: Context) => { entries: unknown[]; continue: true } | undefined,
+    handler: (event: { entries: unknown[] }, ctx: Context) => Promise<{ entries: unknown[]; continue: true } | undefined>,
   ): void;
 };
 
@@ -23,16 +23,19 @@ export default function compass(pi: Pi): void {
     });
   }
 
-  pi.on("before_agent_start", (_event, { cwd }) => {
+  pi.on("before_agent_start", async (_event, { cwd }) => {
     nudged = false;
-    const content = oriented ? undefined : sessionStart(cwd);
+    if (oriented) {
+      return undefined;
+    }
     oriented = true;
+    const content = await runHook("session-start", cwd);
     return content ? { message: message(content) } : undefined;
   });
 
-  pi.on("agent_before_settle", ({ entries }, { cwd }) => {
+  pi.on("agent_before_settle", async ({ entries }, { cwd }) => {
     // One nudge per run, so an agent that cannot fix the records can still finish.
-    const problem = nudged ? undefined : stopProblem(cwd);
+    const problem = nudged ? undefined : await runHook("stop", cwd);
     if (!problem) {
       return undefined;
     }
