@@ -10,7 +10,7 @@ libvirt takes QEMU's `vmapple` machine for one without a PCI bus and refuses PCI
 
 ## libvirtd-kills-unreadable-guest
 
-When libvirtd restarts, it takes over the guests that still run, and it kills one whose state it cannot read. QEMU's `vmapple` machine gives two drives the same device name, which libvirt does not accept. Our QEMU package has a patch for it.
+When libvirtd restarts, it takes over the guests that still run, and it kills one whose state it cannot read. QEMU's `vmapple` machine gives two drives the same device name, which libvirt does not accept. sandrone's QEMU has a patch for it.
 
 - Context: 2026-12-27; libvirt 12.8.0, QEMU 11.2
 - Evidence: after `systemctl restart libvirtd` the running raiden-ei was off, with `shutting down, reason=daemon` and `Duplicate block info` in the logs; with the patch it ran on through three restarts

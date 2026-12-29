@@ -1,6 +1,6 @@
 { lib, ... }:
 
-# What runs macOS guests, from nur-packages, for the CIX P1 of sandrone.
+# What runs macOS guests, from nur-packages, for sandrone: its CIX P1 and libvirt.
 # @compass hardware-patches-in-overlays
 
 final: prev:
@@ -22,6 +22,9 @@ lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
   # Its timer does not run at the rate that macOS expects. @compass macos-timer-in-kvm
   ambrosia-cix = addPatches ambrosia [ ./ambrosia-timer-rate.patch ];
   qemu-reims-vgpu-cix = addPatches (qemu-reims-vgpu.override { reims-vgpu = final.reims-vgpu-cix; }) [
+    # Only libvirt needs these two. @compass macos-on-libvirt
+    ./qemu-virtio-serial.patch
+    ./qemu-bdif-drives.patch
     ./qemu-timer-rate.patch
   ];
 
