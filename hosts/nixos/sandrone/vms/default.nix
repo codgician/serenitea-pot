@@ -109,6 +109,8 @@ in
       };
       "${images}/cache".d = directory;
       "${images}/reims-ctl".d = directory;
+      # @compass udmabuf-list-limit
+      "/sys/module/udmabuf/parameters/list_limit".w.argument = "4096";
     };
 
   virtualisation.libvirt.connections."qemu:///system".domains = [

@@ -79,6 +79,8 @@
     <qemu:env name="REIMS_VGPU_WINDOW" value="0"/>
     <qemu:env name="REIMS_VGPU_LOG" value="info"/>
     <qemu:env name="VK_DRIVER_FILES" value="@panvk@"/>
+    <!-- @compass panvk-pilot-shaders -->
+    <qemu:env name="PANVK_DEBUG" value="pilot"/>
     <qemu:env name="LIBVA_DRIVERS_PATH" value="/run/opengl-driver/lib/dri"/>
     <qemu:env name="LIBVA_DRIVER_NAME" value="cix"/>
     <qemu:env name="XDG_CACHE_HOME" value="/var/lib/libvirt/images/raiden-ei/cache"/>
