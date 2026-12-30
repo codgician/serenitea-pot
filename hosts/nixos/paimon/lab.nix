@@ -58,5 +58,11 @@ in
   systemd.services."container@nahida" = {
     # @compass nahida-switches-in-place
     reloadIfChanged = true;
+
+    # Work in the lab runs out of memory before paimon does
+    serviceConfig = {
+      MemoryHigh = "88G";
+      MemoryMax = "96G";
+    };
   };
 }
