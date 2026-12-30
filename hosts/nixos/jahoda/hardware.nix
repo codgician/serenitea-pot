@@ -24,7 +24,7 @@
       "intel_iommu=on"
     ];
 
-    kernelPackages = pkgs.linuxPackages;
+    kernelPackages = pkgs.linuxPackages_7_3;
   };
 
   # Thunderbolt management daemon
