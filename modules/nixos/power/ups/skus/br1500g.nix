@@ -21,6 +21,7 @@
     "ondelay = ${toString onDelay}"
     "offdelay = ${toString offDelay}"
     "override.battery.charge.low = ${toString batteryLow}"
+    "ignorelb" # @compass nut-override-needs-ignorelb
   ]
   ++ (lib.optional (product != null) "product = \"${product}\"")
   ++ (lib.optional (serial != null) "serial = \"${serial}\"");
