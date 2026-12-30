@@ -21,7 +21,15 @@ in
         user = "codgi";
       };
 
-      gnome.enable = true; # @compass gnome-desktop
+      # @compass gnome-desktop
+      gnome = {
+        enable = true;
+        # @compass jahoda-remote-login
+        remoteLogin = {
+          enable = true;
+          user = "codgi";
+        };
+      };
       nixos-vscode-server.enable = true;
 
       sing-box = {

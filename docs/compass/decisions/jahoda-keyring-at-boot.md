@@ -1,7 +1,7 @@
 ---
 date: 2026-12-30
 principles: [recover-or-report]
-facts: [identity-broker-needs-display]
+facts: [identity-broker-needs-display, gnome-keyring-login-unlock]
 depends: [jahoda-for-the-agent]
 ---
 
