@@ -20,6 +20,8 @@
               mountOptions = [ "umask=0077" ];
             };
           };
+
+          # Enroll TPM2 and get fixate-volume-key: sudo nix run .#mkluksfixate
           root = {
             size = "100%";
             content = {
@@ -33,6 +35,7 @@
               settings.crypttabExtraOpts = [
                 "tpm2-device=auto"
                 "tpm2-measure-pcr=yes"
+                "fixate-volume-key=c3bd13c1c89cd7cb74eddf23320852fb2037acb9d9f0144fb0bcbfd24c2d6f4b"
               ];
               content = {
                 type = "btrfs";
