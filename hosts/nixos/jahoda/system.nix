@@ -22,18 +22,6 @@ in
       };
 
       gnome.enable = true; # @compass gnome-desktop
-      gaze = {
-        enable = true;
-        gui.enable = true;
-        gnome.gdmFaceLogin = true;
-        securityLevel = "high";
-        unlockGnomeKeyring = true;
-        cameras = {
-          rgb = "usb:13d3:5523";
-          ir = "usb:13d3:5523";
-          emitterEnabled = true;
-        };
-      };
       nixos-vscode-server.enable = true;
 
       sing-box = {
@@ -135,123 +123,89 @@ in
     };
   };
 
-  home-manager.users.codgi =
-    let
-      # Native Wayland rendering can interleave pointer-surface commits with NVIDIA
-      # explicit-sync commits. Use XWayland to avoid syncobj protocol crashes.
-      looking-glass-client-nvhack = pkgs.looking-glass-client.overrideAttrs (old: {
-        nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.makeWrapper ];
-        postFixup = (old.postFixup or "") + ''
-          wrapProgram $out/bin/looking-glass-client \
-            --unset WAYLAND_DISPLAY \
-            --add-flags app:renderer=OpenGL
-        '';
-      });
-    in
-    {
-      codgician.codgi = {
-        antigravity-cli.enable = true;
-        antigravity-ide.enable = true;
-        bilibili = {
-          enable = true;
-          gpuAcceleration = "nvidia";
-        };
-        codex.enable = true;
-        claude-code.enable = true;
-        dev = {
-          dotnet.enable = true;
-          nix.enable = true;
-        };
-        mcp.enable = true;
-        oh-my-pi = {
-          enable = true;
-          defaultProfile = "github-copilot";
-        };
-        github-copilot-cli.enable = true;
-        git = {
-          enable = true;
-          directoryIdentities = {
-            "/code/" = "work";
-            "~/GitHub/" = "personal";
-          };
-        };
-        herdr = {
-          enable = true;
-          desktop.enable = true;
-          ovis = {
-            enable = true;
-            lanHttpsPort = 7318;
-            relayDomain = "euthymia.${lib.codgician.zone}";
-          };
-        };
-
-        ghostty.enable = true;
-        gnome = {
-          inherit wallpaper;
-          favoriteApps = [
-            "org.gnome.Nautilus.desktop"
-            "microsoft-edge.desktop"
-            "com.mitchellh.ghostty.desktop"
-            "code.desktop"
-            "teams-for-linux.desktop"
-          ];
-        };
-
-        easyeffects.enable = true;
-        teams-for-linux.enable = true;
-        pwsh.enable = true;
-        ssh.enable = true;
-        tmux.enable = true;
-        vscode.enable = true;
-        zsh.enable = true;
+  home-manager.users.codgi = {
+    codgician.codgi = {
+      antigravity-cli.enable = true;
+      antigravity-ide.enable = true;
+      codex.enable = true;
+      claude-code.enable = true;
+      dev = {
+        dotnet.enable = true;
+        nix.enable = true;
       };
-
-      dconf.settings."org/gnome/desktop/remote-desktop/rdp" = {
+      mcp.enable = true;
+      oh-my-pi = {
         enable = true;
-        view-only = false;
+        defaultProfile = "github-copilot";
       };
-
-      # Set Microsoft Edge as default browser
-      xdg.mimeApps = {
+      github-copilot-cli.enable = true;
+      git = {
         enable = true;
-        defaultApplications = {
-          "text/html" = "microsoft-edge.desktop";
-          "x-scheme-handler/http" = "microsoft-edge.desktop";
-          "x-scheme-handler/https" = "microsoft-edge.desktop";
-          "x-scheme-handler/about" = "microsoft-edge.desktop";
-          "x-scheme-handler/unknown" = "microsoft-edge.desktop";
+        directoryIdentities = {
+          "/code/" = "work";
+          "~/GitHub/" = "personal";
         };
       };
-      xdg.configFile."mimeapps.list".force = true;
+      herdr = {
+        enable = true;
+        desktop.enable = true;
+        ovis = {
+          enable = true;
+          lanHttpsPort = 7318;
+          relayDomain = "euthymia.${lib.codgician.zone}";
+        };
+      };
 
-      home.stateVersion = "26.11";
+      ghostty.enable = true;
+      gnome = {
+        inherit wallpaper;
+        favoriteApps = [
+          "org.gnome.Nautilus.desktop"
+          "microsoft-edge.desktop"
+          "com.mitchellh.ghostty.desktop"
+          "code.desktop"
+          "teams-for-linux.desktop"
+        ];
+      };
 
-      home.packages =
-        with pkgs;
-        [
-          # Microsoft Intune (compliance) tooling
-          microsoft-edge
-          azure-cli
-          yubikey-manager
-          yubico-piv-tool
-          unstable.cider-2
-          unstable.splayer-next
-          virt-manager
-          looking-glass-client-nvhack
-          telegram-desktop
-          nextcloud-talk-desktop
-          element-desktop
-          discord
-          voxtype-onnx
-          moonlight-qt
-          thunderbird-bin
-          firefox-bin
-          musescore
-        ]
-        ++ (with pkgs.nur.repos.codgician; [
-          nanokvm-usb
-        ]);
+      teams-for-linux.enable = true;
+      pwsh.enable = true;
+      ssh.enable = true;
+      tmux.enable = true;
+      vscode.enable = true;
+      zsh.enable = true;
     };
+
+    dconf.settings."org/gnome/desktop/remote-desktop/rdp" = {
+      enable = true;
+      view-only = false;
+    };
+
+    # Set Microsoft Edge as default browser
+    xdg.mimeApps = {
+      enable = true;
+      defaultApplications = {
+        "text/html" = "microsoft-edge.desktop";
+        "x-scheme-handler/http" = "microsoft-edge.desktop";
+        "x-scheme-handler/https" = "microsoft-edge.desktop";
+        "x-scheme-handler/about" = "microsoft-edge.desktop";
+        "x-scheme-handler/unknown" = "microsoft-edge.desktop";
+      };
+    };
+    xdg.configFile."mimeapps.list".force = true;
+
+    home.stateVersion = "26.11";
+
+    # @compass jahoda-for-the-agent
+    home.packages = with pkgs; [
+      # Microsoft Intune (compliance) tooling
+      microsoft-edge
+      azure-cli
+      yubikey-manager
+      yubico-piv-tool
+      firefox-bin
+    ];
+  };
 
   # Enable Network Manager (leave thunderbolt0 to systemd-networkd)
   networking.networkmanager = {

@@ -15,55 +15,20 @@
         "usbhid"
         "sd_mod"
       ];
-      kernelModules = [
-        "vfio"
-        "vfio_pci"
-        "vfio_iommu_type1"
-      ];
-
-      systemd.services.bind-vfio = {
-        description = "Bind first GPU to vfio for passthrough";
-        wantedBy = [ "initrd.target" ];
-        script = ''
-          devs="0000:4f:00.0 0000:4f:00.1"
-          for dev in $devs; do 
-            echo "vfio-pci" > /sys/bus/pci/devices/$dev/driver_override 
-          done
-          modprobe -i vfio-pci
-        '';
-        serviceConfig.Type = "oneshot";
-      };
     };
 
-    kernelModules = [
-      "kvm-intel"
-      "kvmfr"
-    ];
+    kernelModules = [ "kvm-intel" ];
     kernelParams = [
+      # Without the IOMMU, a device on a Thunderbolt port can read all memory.
       "iommu.passthrough=0"
       "intel_iommu=on"
-      "hugepagesz=1G"
-      "default_hugepagesz=1G"
-      "hugepages=16"
     ];
-
-    extraModulePackages = with config.boot.kernelPackages; [ kvmfr ];
-    extraModprobeConfig = ''
-      options kvmfr static_size_mb=256
-    '';
 
     kernelPackages = pkgs.linuxPackages;
   };
 
   # Thunderbolt management daemon
   services.hardware.bolt.enable = true;
-
-  # KVMFR device permissions for Looking Glass client
-  # Note: OWNER="codgi" doesn't work - systemd-udevd rejects non-system users (UID >= 1000)
-  # Use TAG+="uaccess" to grant logged-in user access via ACL instead
-  services.udev.extraRules = ''
-    SUBSYSTEM=="kvmfr", GROUP="kvm", MODE="0660", TAG+="uaccess"
-  '';
 
   # Stage-2 unlock for code disk using NixOS encrypted device mechanism
   fileSystems."/code".encrypted = {
@@ -82,10 +47,6 @@
       nvidia-vaapi-driver
     ];
   };
-
-  # Logitech
-  hardware.logitech.wireless.enable = true;
-  programs.solaar.enable = true;
 
   # Global packages
   environment.systemPackages = with pkgs; [
@@ -120,7 +81,7 @@
   # Thunderbolt Ethernet - static IP for direct connection
   systemd.network.enable = true;
 
-  # Thunderbolt networking (point-to-point link to Windows PC)
+  # Thunderbolt networking (point-to-point link to odette or a Windows PC)
   systemd.network.networks."10-thunderbolt" = {
     matchConfig.Name = "thunderbolt0";
     address = [ "172.16.0.1/24" ];
