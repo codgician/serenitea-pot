@@ -32,7 +32,8 @@ let
   '';
 
   # reims-ctl for that directory, as the user that QEMU runs as and that owns it:
-  # `raiden-ei-ctl snapshot list raiden-ei`. @compass macos-guest-upgrade
+  # `raiden-ei-ctl snapshot list raiden-ei`. Before an upgrade, try the new macOS on
+  # a copy of the disk. @compass macos-guest-upgrade @compass macos-timer-in-firmware
   raiden-ei-ctl = pkgs.writeShellApplication {
     name = "raiden-ei-ctl";
     text = ''
