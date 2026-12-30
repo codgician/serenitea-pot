@@ -35,7 +35,6 @@ export function showCheck(project: Project): void {
   };
   note("fact", "that nothing cites", ({ id }) => !cited.has(id) && !graph.mentioned.has(id));
   note("spec", "that no decision cites", ({ id }) => !cited.has(id));
-  note("decision", "without a principle", ({ refs }) => !refs.some(({ key }) => key === "principles"));
 }
 
 export function showContext(project: Project): void {

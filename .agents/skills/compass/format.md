@@ -99,4 +99,4 @@ Goals, in `goals.md`. At most one goal is Active; agents see its heading when a 
 - **Specs** need prose only. Bullets are ordinary text. A heading or a code block alone is not prose.
 - **Code fences** must be closed, and nothing inside them counts as structure.
 
-`compass check` also notes facts that nothing cites, specs that no decision cites and decisions without a principle. These notes do not fail the check.
+`compass check` also notes facts that nothing cites and specs that no decision cites. These notes do not fail the check.

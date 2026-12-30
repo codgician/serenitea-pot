@@ -36,6 +36,14 @@ If `docs/principles.md` has no records yet, ask the owner for their current goal
 
 Most changes need no record. Write one when a new session in this repository next week would choose wrongly without it.
 
+A record is worth more when it holds the reason than when it holds the case. Before you write a decision, ask why:
+
+- **An active principle already gives the reason:** follow it. Write a decision only if this case has a cost or a condition of its own, and cite the principle.
+- **The reason is a priority,** something the owner wants favored over something else, and other choices here will meet it again: propose it as a principle instead of recording the case. Quote the owner, check that each case you know follows from it, and name one where it gives way, which is its Boundary.
+- **There is no reason beyond the choice,** as with a taste, a naming rule or a limit of one machine: write a decision, however many cases it covers. Do not invent a reason.
+
+A list of exceptions or examples usually shares a reason. Record that, not the list. Also propose a principle when the owner corrects you twice for the same reason, or when two decisions give the same one.
+
 Records cover this repository, and code elsewhere that it exists to maintain, such as patches on forks. If a choice is about any other repository, record it there when that repository uses Compass; otherwise follow its own conventions.
 
 Owners rarely announce a lasting choice. Watch for corrections ("I thought we agreed not to…"), preferences behind a request, and short approvals ("yes, do that") of something you proposed; in the last case the choice is in your message, not theirs.
