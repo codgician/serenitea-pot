@@ -2,7 +2,9 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ifPresent, type Project } from "./config.mts";
 import { projectAtRevision, resolveBase, revisionFile, revisionSources } from "./git.mts";
-import { activeGoal, checkProject, loadGraph, type CompassRecord, type Graph, type Kind } from "./records.mts";
+import {
+  activeGoal, checkProject, fencedLines, loadGraph, splitLines, type CompassRecord, type Graph, type Kind,
+} from "./records.mts";
 
 // What the owner decides comes first.
 const kinds: Kind[] = ["principle", "decision", "spec", "fact"];
@@ -51,20 +53,74 @@ export function showContext(project: Project): void {
   }
 }
 
-/** List what changed since `rev`, and the unchanged decisions that rely on something edited. */
+/** What a reader compares: sentences, and whole lines of frontmatter, headings, tables and code. */
+function pieces(text: string): string[] {
+  const lines = splitLines(text);
+  const fenced = fencedLines(lines);
+  const frontmatter = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
+  const result: string[] = [];
+  let paragraph = "";
+  const endParagraph = () => {
+    result.push(...paragraph.split(/(?<=[.!?])(?<!^\d+\.)\s+/));
+    paragraph = "";
+  };
+  for (const [index, line] of lines.entries()) {
+    const whole = index <= frontmatter || fenced.has(index) || /^ {0,3}(?:#{1,6}(?=\s)|\|)/.test(line);
+    if (whole || !line.trim() || /^\s*(?:[-+*]|\d+[.)])\s/.test(line)) {
+      endParagraph();
+    }
+    if (whole) {
+      result.push(line.trimEnd());
+    } else {
+      paragraph = `${paragraph} ${line.trim()}`.trim();
+    }
+  }
+  endParagraph();
+  return result.filter(Boolean);
+}
+
+/** The removed and added pieces in reading order, as an indented diff block, or undefined if only the layout changed. */
+function changes(beforeText: string, afterText: string): string | undefined {
+  const before = pieces(beforeText);
+  const after = pieces(afterText);
+  // common[i][j] is how many pieces the rest of both texts share, from before[i] and after[j] on.
+  const common: number[][] = [];
+  for (let i = before.length - 1; i >= 0; i--) {
+    const row: number[] = common[i] = [];
+    for (let j = after.length - 1; j >= 0; j--) {
+      row[j] = before[i] === after[j]
+        ? (common[i + 1]?.[j + 1] ?? 0) + 1
+        : Math.max(common[i + 1]?.[j] ?? 0, row[j + 1] ?? 0);
+    }
+  }
+  const result: string[] = [];
+  for (let i = 0, j = 0; i < before.length || j < after.length;) {
+    if (i < before.length && before[i] === after[j]) {
+      i++;
+      j++;
+    } else if (i < before.length && (common[i + 1]?.[j] ?? 0) >= (common[i]?.[j + 1] ?? 0)) {
+      result.push(`  - ${before[i++] ?? ""}`);
+    } else {
+      result.push(`  + ${after[j++] ?? ""}`);
+    }
+  }
+  return result.length ? ["  ```diff", ...result, "  ```"].join("\n") : undefined;
+}
+
+/** Show what changed since `rev`, and the unchanged decisions that rely on something edited. */
 export function showDiff(project: Project, rev: string | undefined): void {
   const head = validGraph(project);
   const revision = resolveBase(project.repo, rev);
   const baseProject = projectAtRevision(project, revision);
   const base = loadGraph(revisionSources(baseProject, revision));
-  if (base.errors.length) {
-    throw new Error(`Invalid Compass diff base ${revision}:\n${base.errors.join("\n")}`);
-  }
 
   const items: string[] = [];
-  const goals = ifPresent(() => readFileSync(resolve(project.repo, project.goals), "utf8"));
-  if (goals !== revisionFile(project.repo, revision, baseProject.goals)) {
-    items.push(`- **Changed** goals (\`${project.goals}\`)`);
+  const goals = changes(
+    revisionFile(project.repo, revision, baseProject.goals) ?? "",
+    ifPresent(() => readFileSync(resolve(project.repo, project.goals), "utf8")) ?? "",
+  );
+  if (goals) {
+    items.push(`- **Changed** goals (\`${project.goals}\`)\n${goals}`);
   }
   const edited = new Set<string>();
   const added = new Set<string>();
@@ -75,9 +131,12 @@ export function showDiff(project: Project, rev: string | undefined): void {
         added.add(id);
         const links = refs.map((ref) => `${ref.key} \`${ref.id}\``).join(", ");
         items.push(`- **Added** ${kind} \`${id}\` (\`${path}\`) — ${lead}${links ? ` · ${links}` : ""}`);
-      } else if (before.text !== text) {
+        continue;
+      }
+      const changed = before.text === text ? undefined : changes(before.text, text);
+      if (changed) {
         edited.add(id);
-        items.push(`- **Edited** ${kind} \`${id}\` (\`${path}\`)`);
+        items.push(`- **Edited** ${kind} \`${id}\` (\`${path}\`)\n${changed}`);
       }
     }
     for (const { id, path, lead } of ofKind(base, kind).filter(({ id }) => !head.records.has(id))) {
@@ -97,6 +156,9 @@ export function showDiff(project: Project, rev: string | undefined): void {
   }
   if (affected.length) {
     sections.push("## Do these decisions still hold?", "They did not change, but something they rely on did.", affected.join("\n"));
+  }
+  if (base.errors.length) {
+    sections.push("## The earlier records had mistakes", "The comparison may be incomplete.", base.errors.map((error) => `- ${error}`).join("\n"));
   }
   const report = `${sections.join("\n\n")}\n`;
   process.stdout.write(report);

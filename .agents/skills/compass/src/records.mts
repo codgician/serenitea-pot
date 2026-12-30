@@ -50,7 +50,7 @@ function validDate(value: string): boolean {
 }
 
 /** Indexes of the lines in code fences, including the fences themselves. */
-function fencedLines(lines: string[], unclosed?: Fail): Set<number> {
+export function fencedLines(lines: string[], unclosed?: Fail): Set<number> {
   const fenced = new Set<number>();
   let open: { marks: string; index: number } | undefined;
   for (const [index, line] of lines.entries()) {
@@ -203,6 +203,12 @@ function parseSections(graph: Graph, path: string, kind: Exclude<Kind, "decision
         graph.mentioned.add(word);
       }
     }
+  }
+  const title = lines.findIndex((line) => line.trim());
+  const stray = lines.slice(0, headings[0]).findIndex((line, index) =>
+    line.trim() && !(index === title && /^ {0,3}#(?=[ \t]|$)/.test(line)));
+  if (stray !== -1) {
+    fail(stray, "only a title may come before the first record; move this text into a record, or it is never listed or compared");
   }
   for (const [position, index] of headings.entries()) {
     const id = (lines[index] ?? "").trimStart().slice(2).trim();

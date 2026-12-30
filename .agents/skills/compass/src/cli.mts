@@ -13,7 +13,7 @@ const usage = `Usage: compass <command>
 
   check                          Validate the records
   context                        List the active goal and every record
-  diff [--base <rev>]            List changed records and the decisions they affect
+  diff [--base <rev>]            Show what changed in the records and the decisions it affects
   update                         Replace this copy of Compass with the latest one
   hook (session-start | stop)    Answer an agent hook; JSON on stdin`;
 

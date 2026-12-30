@@ -12,7 +12,7 @@ Compass keeps the reasons and promises behind a codebase in Markdown, reviewed w
 ```sh
 compass check                  # validate the records
 compass context                # list the active goal and every record
-compass diff [--base <rev>]    # list changed records and the decisions they affect
+compass diff [--base <rev>]    # show what changed in the records and the decisions it affects
 compass update                 # replace this copy of the tool with the latest one
 ```
 
@@ -51,7 +51,9 @@ When you change code whose comment still explains a reason, check the reason, mo
 
 ## Before you finish
 
-If you touched any record, run `compass check`. It validates structure, not agreement: point out new or changed decisions and principles in your summary.
+If you touched any record, run `compass check`. It validates structure, not agreement, so the owner has to learn what changed. Run `compass diff` before you push, and list in your summary every goal, principle, decision and spec that you added, changed or removed. When you change or remove something that others may rely on, say what it was before and what it is now; its name alone is not enough.
+
+Principles always need the owner's approval first. For other records, follow what the owner or the repository's `AGENTS.md` says about asking first; if they say nothing, make the change and report it.
 
 ## Feedback on Compass
 
