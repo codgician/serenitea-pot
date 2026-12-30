@@ -12,7 +12,7 @@ let
   # Chromium falls back to the basic plaintext store on Hyprland without an explicit backend.
   edgeArgs = lib.optionalString config.codgician.services.hyprland.enable "--password-store=gnome-libsecret ";
   edge = pkgs.writeShellScript "msftvpn-edge" ''
-    exec ${pkgs.microsoft-edge}/bin/microsoft-edge-stable ${edgeArgs}--profile-directory='Profile 1' "$@"
+    exec ${pkgs.microsoft-edge}/bin/microsoft-edge-stable ${edgeArgs}--profile-email=shijiazhang@microsoft.com "$@"
   '';
   # External gateways offered by the msftvpn-alt portal, in portal order.
   gateways = [
