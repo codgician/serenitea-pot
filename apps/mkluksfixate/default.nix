@@ -7,23 +7,23 @@
 let
   name = "mkluksfixate";
 
-  # Extract boot.initrd.luks.devices from all NixOS configurations at build time
+  # Whether systemd-cryptsetup extends PCR 15 with the key of the volume after unlocking it
+  isMeasured = dev: lib.elem "tpm2-measure-pcr=yes" dev.crypttabExtraOpts;
+
+  # Extract boot.initrd.luks.devices from all NixOS configurations at build time. A volume that a key
+  # file opens needs no TPM2 slot, and it leaves PCR 15 alone unless it is measured.
   hostVolumes = lib.pipe outputs.nixosConfigurations [
     (lib.mapAttrs (
       _: cfg:
-      lib.mapAttrsToList (volume: dev: "${volume}=${dev.device}") cfg.config.boot.initrd.luks.devices
+      lib.mapAttrsToList (volume: dev: "${volume}=${dev.device}") (
+        lib.filterAttrs (_: dev: dev.keyFile == null || isMeasured dev) cfg.config.boot.initrd.luks.devices
+      )
     ))
     (lib.filterAttrs (_: volumes: volumes != [ ]))
   ];
 
-  # Volumes whose key systemd-cryptsetup extends PCR 15 with after unlocking them
   measuredVolumes = lib.mapAttrs (
-    _: cfg:
-    lib.attrNames (
-      lib.filterAttrs (
-        _: dev: lib.elem "tpm2-measure-pcr=yes" dev.crypttabExtraOpts
-      ) cfg.config.boot.initrd.luks.devices
-    )
+    _: cfg: lib.attrNames (lib.filterAttrs (_: isMeasured) cfg.config.boot.initrd.luks.devices)
   ) (lib.intersectAttrs hostVolumes outputs.nixosConfigurations);
 
   # Generate bash associative array entries
@@ -76,7 +76,8 @@ let
 
     and replaces its TPM2 key slots with one bound to the given PCRs. Passphrase
     and other key slots are kept. The passphrase and volume key only travel
-    through pipes.
+    through pipes. Volumes opened with a key file are left out, unless they have
+    tpm2-measure-pcr=yes.
 
     PCR 15 is bound to the value EXPECTED when each volume is unlocked, not the
     current one, so no reboot is needed before enrolling: zeros for the first
