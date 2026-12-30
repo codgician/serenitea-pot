@@ -53,4 +53,9 @@ in
       isReadOnly = false;
     }));
   };
+
+  systemd.services."container@nahida" = {
+    # @compass nahida-switches-in-place
+    reloadIfChanged = true;
+  };
 }
