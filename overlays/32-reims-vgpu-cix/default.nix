@@ -5,28 +5,18 @@
 
 final: prev:
 let
-  inherit (prev.nur.repos.codgician)
-    ambrosia
-    qemu-reims-vgpu
-    reims-ctl
-    reims-vgpu
-    ;
-
-  addPatches =
-    package: patches:
-    package.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ patches;
-    });
+  inherit (prev.nur.repos.codgician) qemu-reims-vgpu reims-ctl reims-vgpu;
 in
 lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
-  # Its timer does not run at the rate that macOS expects. @compass macos-timer-in-kvm
-  ambrosia-cix = addPatches ambrosia [ ./ambrosia-timer-rate.patch ];
-  qemu-reims-vgpu-cix = addPatches (qemu-reims-vgpu.override { reims-vgpu = final.reims-vgpu-cix; }) [
-    # Only libvirt needs these two. @compass macos-on-libvirt
-    ./qemu-virtio-serial.patch
-    ./qemu-bdif-drives.patch
-    ./qemu-timer-rate.patch
-  ];
+  qemu-reims-vgpu-cix =
+    (qemu-reims-vgpu.override { reims-vgpu = final.reims-vgpu-cix; }).overrideAttrs
+      (old: {
+        # Only libvirt needs these two. @compass macos-on-libvirt
+        patches = (old.patches or [ ]) ++ [
+          ./qemu-virtio-serial.patch
+          ./qemu-bdif-drives.patch
+        ];
+      });
 
   # Its GPU's driver, PanVK, lacks two features that metal2vulkan requires.
   reims-vgpu-cix = reims-vgpu.overrideAttrs (old: {
@@ -36,8 +26,5 @@ lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
     };
   });
 
-  reims-ctl-cix = reims-ctl.override {
-    ambrosia = final.ambrosia-cix;
-    qemu-reims-vgpu = final.qemu-reims-vgpu-cix;
-  };
+  reims-ctl-cix = reims-ctl.override { qemu-reims-vgpu = final.qemu-reims-vgpu-cix; };
 }

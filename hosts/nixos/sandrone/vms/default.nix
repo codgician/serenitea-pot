@@ -5,8 +5,8 @@
   ...
 }:
 let
-  inherit (pkgs) ambrosia-cix qemu-reims-vgpu-cix reims-ctl-cix;
-  inherit (pkgs.nur.repos.codgician) mali-panvk reims-vgpu-guest;
+  inherit (pkgs) qemu-reims-vgpu-cix reims-ctl-cix;
+  inherit (pkgs.nur.repos.codgician) ambrosia mali-panvk reims-vgpu-guest;
 
   # Laid out as reims-ctl does it. config.cpio there has the patches that the
   # macOS on the disk boots with. @compass macos-on-libvirt
@@ -84,7 +84,7 @@ in
       let
         values = {
           ecid = config.sops.placeholder."raiden-ei-ecid";
-          firmware = "${ambrosia-cix}/share/ambrosia/ambrosia.bin";
+          firmware = "${ambrosia}/share/ambrosia/ambrosia.bin";
           panvk = "${mali-panvk}/share/vulkan/icd.d/panfrost_icd.aarch64.json";
           qemu = "${raiden-ei-qemu}";
         };
