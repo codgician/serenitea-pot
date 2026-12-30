@@ -3,7 +3,6 @@ let
   gpuDevs = [
     # GPU
     "/dev/dri"
-    "/dev/shm"
     "/dev/nvidia-uvm"
     "/dev/nvidia-uvm-tools"
     "/dev/nvidia0"
@@ -43,8 +42,10 @@ in
         hostPath = "/nix/var/log/nix";
         isReadOnly = true;
       };
-      "/nix/var/nix/builds" = {
-        hostPath = "/nix/var/nix/builds";
+
+      # CUDA and the other libraries of paimon's driver
+      "/run/opengl-driver" = {
+        hostPath = "/run/opengl-driver";
         isReadOnly = true;
       };
     }
