@@ -164,7 +164,28 @@ in
     ];
   };
 
-  networking.networkmanager.enable = true;
+  # @compass odette-networkmanager-only
+  networking.networkmanager = {
+    enable = true;
+    # @compass networkmanager-profiles-after-start
+    settings.main.no-auto-default = "interface-name:thunderbolt0";
+
+    # Direct link to jahoda through the dock. The kernel creates the interface
+    # only while the other end is connected.
+    ensureProfiles.profiles.thunderbolt0 = {
+      connection = {
+        id = "thunderbolt0";
+        type = "ethernet";
+        interface-name = "thunderbolt0";
+      };
+      ethernet.mtu = 62000;
+      ipv4 = {
+        method = "manual";
+        address1 = "172.16.0.2/24";
+      };
+      ipv6.method = "link-local";
+    };
+  };
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
