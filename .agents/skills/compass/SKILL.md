@@ -36,11 +36,11 @@ If `docs/principles.md` has no records yet, ask the owner for their current goal
 
 Most changes need no record. Write one when a new session in this repository next week would choose wrongly without it.
 
-Records cover this repository only. If a choice is about another repository, record it there when that repository uses Compass; otherwise follow its own conventions.
+Records cover this repository, and code elsewhere that it exists to maintain, such as patches on forks. If a choice is about any other repository, record it there when that repository uses Compass; otherwise follow its own conventions.
 
 Owners rarely announce a lasting choice. Watch for corrections ("I thought we agreed not to…"), preferences behind a request, and short approvals ("yes, do that") of something you proposed; in the last case the choice is in your message, not theirs.
 
-Records are the only home for reasons and outside behavior. Do not repeat them in comments, `AGENTS.md`, READMEs or other documents, where nobody checks them. Where a reader could undo something without knowing why it is there, point to the record in a comment: `@compass <slug>`. `compass check` fails when that record no longer exists. Comments may still say what hard-to-read code does.
+Records are the only home for reasons and outside behavior. Do not repeat them in comments, `AGENTS.md`, READMEs or other documents, where nobody checks them. Where a reader could undo something without knowing why it is there, and neither a test nor the name of the record would stop them, point to the record in a comment: `@compass <slug>`. `compass check` fails when that record no longer exists. Write marks only in the repository that holds the record. For code elsewhere, name the record in the commit message and guard it with a check. Comments may still say what hard-to-read code does.
 
 When you change code whose comment still explains a reason, check the reason, move it into a record, and leave the mark.
 
