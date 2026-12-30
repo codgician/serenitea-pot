@@ -56,7 +56,6 @@ in
         hass.proxyPass = "http://192.168.0.11:8123";
 
         jellyfin.proxyPass = paimon;
-        jupyter.proxyPass = nahida;
         matrix-tuwunel.proxyPass = paimon;
         open-webui.proxyPass = paimon;
         openvscode-server.proxyPass = nahida;

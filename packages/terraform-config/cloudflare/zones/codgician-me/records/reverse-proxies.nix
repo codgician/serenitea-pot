@@ -15,7 +15,6 @@ let
     "books"
     "bubbles"
     "dendro"
-    "dragonspine"
     "euthymia"
     "fin"
     "git"
