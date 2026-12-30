@@ -157,8 +157,7 @@ in
         animation-time = 0.2;
         hide-delay = 0.2;
         show-delay = 0.0;
-        pressure-threshold = 50.0;
-        require-pressure-to-show = true;
+        require-pressure-to-show = false; # @compass dock-opens-without-pressure
 
         # Appearance
         dash-max-icon-size = lib.hm.gvariant.mkInt32 48;
