@@ -1,0 +1,199 @@
+From: serenitea-pot <noreply@localhost>
+Subject: [PATCH] drm/panthor: restart groups that the firmware left waiting
+
+When a group starts or ends while others compete for the GPU, the firmware
+sometimes gives one of them the endpoints that its queue has asked for, but
+does not wake the queue up. The queue then waits forever. Everyone else who
+needs those endpoints waits with it, until the job times out after five
+seconds and the program loses the GPU:
+
+  CSG: highest priority, 10 fragment endpoints allocated
+    CS 1: blocked on a resource, asks for fragment
+    CS 0, CS 2: wait for a sync object that CS 1 signals
+  GPU: idle
+
+New priorities do not free the queue. Suspending and resuming its group
+does. So look for such queues at each tick, which asks for their state
+anyway, and evict the group if nothing moved for a whole tick period. Keep
+ticking while more than one group is active or a queue waits for a resource.
+
+Seen on a Mali-G720 with firmware 3.13.0 (95a25d71) and 3.6.0 (221d2b3e).
+Three programs that draw with many small submissions, beside one that starts
+over and over, lost the GPU three times in 113 seconds. With this patch they
+did not in 105 seconds, and ten groups were restarted. In 160,000 samples of
+healthy groups the state that the patch looks for lasted 1.4 ms at most.
+---
+--- a/drivers/gpu/drm/panthor/panthor_fw.h
++++ b/drivers/gpu/drm/panthor/panthor_fw.h
+@@ -93,6 +93,11 @@
+ #define CS_STATUS_WAIT_SYNC_64B			BIT(30)
+ #define CS_STATUS_WAIT_SYNC			BIT(31)
+ 	u32 status_wait;
++
++#define CS_STATUS_REQ_RESOURCE_COMPUTE		BIT(0)
++#define CS_STATUS_REQ_RESOURCE_FRAGMENT		BIT(1)
++#define CS_STATUS_REQ_RESOURCE_TILER		BIT(2)
++#define CS_STATUS_REQ_RESOURCE_EP_MASK		GENMASK(2, 0)
+ 	u32 status_req_resource;
+ 	u64 status_wait_sync_ptr;
+ 	u32 status_wait_sync_value;
+--- a/drivers/gpu/drm/panthor/panthor_sched.c
++++ b/drivers/gpu/drm/panthor/panthor_sched.c
+@@ -609,6 +609,25 @@
+ 	bool timedout;
+ 
+ 	/**
++	 * @resource_wait: A queue that waits for resources its group already has.
++	 *
++	 * See csg_slot_check_resource_wait_locked().
++	 */
++	struct {
++		/** @resource_wait.cmd_ptr: Where the queue waits, 0 if none does. */
++		u64 cmd_ptr;
++
++		/** @resource_wait.extract: Position of the queue in its ring buffer. */
++		u64 extract;
++
++		/** @resource_wait.since: When we first saw it there, in jiffies. */
++		u64 since;
++
++		/** @resource_wait.forgotten: True if the group has to be restarted. */
++		bool forgotten;
++	} resource_wait;
++
++	/**
+ 	 * @innocent: True when the group becomes unusable because the group suspension
+ 	 * failed during a reset.
+ 	 *
+@@ -1063,6 +1082,7 @@
+ 	for (u32 i = 0; i < group->queue_count; i++)
+ 		group->queues[i]->doorbell_id = -1;
+ 
++	memset(&group->resource_wait, 0, sizeof(group->resource_wait));
+ 	slot->group = NULL;
+ 
+ 	group_put(group);
+@@ -1339,6 +1359,78 @@
+ 	}
+ }
+ 
++/**
++ * csg_slot_check_resource_wait_locked() - Look for a queue that the FW forgot
++ * @ptdev: Device.
++ * @csg_id: Group slot.
++ *
++ * When a group starts or ends while others compete for the GPU, the FW
++ * sometimes gives one of them the endpoints that its queue has asked for, but
++ * doesn't wake the queue up. The queue then waits forever, and so does every
++ * group that needs those endpoints. The FW starts over with a group that's been
++ * suspended, so we flag the group for eviction.
++ *
++ * A healthy queue can be in the same state for a moment, so we only act if it
++ * hasn't moved for a whole tick period, and nothing else in the group runs.
++ *
++ * Must be called after a CSG_STATUS_UPDATE.
++ *
++ * Return: true if a queue waits for a resource, and we need to look again.
++ */
++static bool
++csg_slot_check_resource_wait_locked(struct panthor_device *ptdev, u32 csg_id)
++{
++	struct panthor_scheduler *sched = ptdev->scheduler;
++	struct panthor_group *group = sched->csg_slots[csg_id].group;
++	u32 ep = panthor_fw_get_csg_iface(ptdev, csg_id)->output->status_endpoint_current;
++	u64 cmd_ptr = 0, extract = 0, now = get_jiffies_64();
++	bool running = false;
++	u32 missing = 0;
++
++	lockdep_assert_held(&sched->lock);
++
++	for (u32 i = 0; i < group->queue_count; i++) {
++		const struct panthor_fw_cs_output_iface *cs_out =
++			panthor_fw_get_cs_iface(ptdev, csg_id, i)->output;
++
++		if ((group->idle_queues | group->blocked_queues) & BIT(i))
++			continue;
++
++		if (cs_out->status_blocked_reason == CS_STATUS_BLOCKED_REASON_RESOURCE) {
++			missing |= cs_out->status_req_resource & CS_STATUS_REQ_RESOURCE_EP_MASK;
++			cmd_ptr = cs_out->status_cmd_ptr;
++			extract = group->queues[i]->iface.output->extract;
++		} else {
++			running = true;
++		}
++
++		/* Work that the queue has started before can still be in flight. */
++		if (cs_out->status_scoreboards)
++			running = true;
++	}
++
++	if (ep & CSG_EP_REQ_COMPUTE(~0))
++		missing &= ~CS_STATUS_REQ_RESOURCE_COMPUTE;
++	if (ep & CSG_EP_REQ_FRAGMENT(~0))
++		missing &= ~CS_STATUS_REQ_RESOURCE_FRAGMENT;
++	if (ep & CSG_EP_REQ_TILER(~0))
++		missing &= ~CS_STATUS_REQ_RESOURCE_TILER;
++
++	if (!cmd_ptr || running || missing) {
++		group->resource_wait.cmd_ptr = 0;
++	} else if (group->resource_wait.cmd_ptr != cmd_ptr ||
++		   group->resource_wait.extract != extract) {
++		group->resource_wait.cmd_ptr = cmd_ptr;
++		group->resource_wait.extract = extract;
++		group->resource_wait.since = now;
++	} else if (now - group->resource_wait.since >= sched->tick_period) {
++		drm_dbg(&ptdev->base, "CSG %d: FW forgot a resource request\n", csg_id);
++		group->resource_wait.forgotten = true;
++	}
++
++	return cmd_ptr != 0;
++}
++
+ static void
+ csg_slot_sync_state_locked(struct panthor_device *ptdev, u32 csg_id)
+ {
+@@ -2043,6 +2135,12 @@
+ 		if (!group_can_run(group))
+ 			continue;
+ 
++		/* Leave it out this time, so it's suspended, and resume it right away. */
++		if (group->resource_wait.forgotten) {
++			ctx->immediate_tick = true;
++			continue;
++		}
++
+ 		if (skip_idle_groups && group_is_idle(group))
+ 			continue;
+ 
+@@ -2059,12 +2157,13 @@
+ 
+ 		ctx->group_count++;
+ 
+-		/* If we have more than one active group with the same priority,
+-		 * we need to keep ticking to rotate the CSG priority.
++		/* If we have more than one active group, we need to keep ticking to
++		 * rotate the CSG priority of those with the same priority, and to
++		 * look for queues that the FW forgot.
+ 		 */
+ 		if (group_is_idle(group))
+ 			ctx->idle_group_count++;
+-		else if (!list_empty(&ctx->groups[group->priority]))
++		else if (ctx->group_count - ctx->idle_group_count > 1)
+ 			ctx->stop_tick = false;
+ 
+ 		list_move_tail(&group->run_node, &ctx->groups[group->priority]);
+@@ -2153,7 +2252,14 @@
+ 	if (ret) {
+ 		panthor_device_schedule_reset(ptdev);
+ 		ctx->csg_upd_failed_mask |= upd_ctx.timedout_mask;
++		return;
+ 	}
++
++	for (i = 0; i < sched->csg_slot_count; i++) {
++		if (sched->csg_slots[i].group &&
++		    csg_slot_check_resource_wait_locked(ptdev, i))
++			ctx->stop_tick = false;
++	}
+ }
+ 
+ static void

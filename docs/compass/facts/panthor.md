@@ -10,8 +10,8 @@ When memory is short, Linux's panthor driver can stop the work of every program 
 
 ## panthor-timeout-beside-short-programs
 
-When programs that use the GPU start and end in quick succession, a GPU job of another program can hang until the driver gives up on it. The other program's picture then stands still until that program starts again. A running macOS machine is such a program. The cause is not known.
+When a program starts or stops using the GPU while others are drawing, the GPU's firmware sometimes gives one of the others the shader cores it has asked for, but does not wake it up. That program then waits forever, and so does everyone who needs those cores, until Linux's panthor driver gives up on its job after five seconds. Its picture then stands still until the program starts again. A running macOS machine is such a program. Suspending the program on the GPU and resuming it frees it; changing its priority does not.
 
-- Context: 2026-12-30; Linux 7.3.11 with sandrone's patches on a Mali-G720; macOS 27.3.1 on reims-vgpu and PanVK, with PanVK's clip distance patch and without
-- Evidence: machines for tests lost their picture four times on 2026-12-30, always while small Vulkan programs started one after another beside them: twice on purpose, about four times a second for four minutes, and once after only 14 within ten seconds. The kernel logged `job timeout` for their QEMU each time
-- Probe: start a small Vulkan program in a loop beside a macOS machine whose screen moves, and watch `journalctl -kf -g 'job timeout'`
+- Context: 2026-12-31; Linux 7.3.11 with sandrone's patches on a Mali-G720, with firmware 3.13.0 and 3.6.0; macOS 27.3.1 on reims-vgpu and PanVK, and native Vulkan programs
+- Evidence: machines for tests lost their picture four times on 2026-12-30, and raiden-ei once on 2026-12-31, always while small Vulkan programs started one after another beside them. Native programs lost the GPU the same way, and never while nothing started or stopped. The header of `panthor-forgotten-resource.patch` has the state of the queues
+- Probe: with that patch, set `/sys/module/drm/parameters/debug` to 2, start a small Vulkan program in a loop beside three that draw, and watch `journalctl -kf -g 'FW forgot'`; a firmware that logs nothing there in several minutes no longer needs the patch

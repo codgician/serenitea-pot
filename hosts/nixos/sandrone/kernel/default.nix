@@ -74,6 +74,12 @@ let
       name = "panthor-reclaim-stall";
       patch = ./panthor-reclaim-stall.patch;
     }
+    # Restarts programs that the GPU's firmware left waiting.
+    # @compass panthor-timeout-beside-short-programs
+    {
+      name = "panthor-forgotten-resource";
+      patch = ./panthor-forgotten-resource.patch;
+    }
     # Makes video buffers without moving memory for them.
     # @compass videobuf2-compaction-stall
     {
