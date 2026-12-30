@@ -23,7 +23,7 @@
     };
 
     system = {
-      auto-upgrade.enable = true;
+      auto-upgrade.enable = false; # @compass hosts-follow-main
       common.inChina = true;
       impermanence.enable = true;
     };
