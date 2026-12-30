@@ -198,5 +198,23 @@ in
 
       schedulerRules = (import ./sched.nix { inherit config pkgs lib; }).outPath;
     };
+
+    # @compass alerts-from-grafana
+    services.prometheus.exporters.nut = lib.mkIf config.codgician.services.prometheus.enable {
+      enable = true;
+      listenAddress = "127.0.0.1";
+    };
+
+    codgician.services.prometheus.scrapeConfigs.extraConfigs = lib.mapAttrsToList (name: _: {
+      job_name = "ups-${name}";
+      metrics_path = "/ups_metrics";
+      params.ups = [ name ];
+      static_configs = [
+        {
+          targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.nut.port}" ];
+          labels.instance = config.networking.hostName;
+        }
+      ];
+    }) cfg.devices;
   };
 }

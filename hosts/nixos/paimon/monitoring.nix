@@ -47,6 +47,21 @@ in
           }
         ];
       }
+      {
+        # fischl's UPS; fischl runs no Prometheus itself.
+        job_name = "ups-fischl";
+        metrics_path = "/ups_metrics";
+        params = {
+          server = [ "192.168.0.10" ];
+          ups = [ "br1500g" ];
+        };
+        static_configs = [
+          {
+            targets = [ "127.0.0.1:${toString config.services.prometheus.exporters.nut.port}" ];
+            labels.instance = "fischl";
+          }
+        ];
+      }
     ];
   };
 

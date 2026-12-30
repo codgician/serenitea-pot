@@ -10,4 +10,5 @@ fromUnstable [
   "zfs_unstable"
   "matrix-tuwunel"
   "looking-glass-client"
+  "nut" # @compass nut-usb-disconnect-hangs-driver
 ]
