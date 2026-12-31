@@ -160,6 +160,20 @@ in
       );
     }) cfg.switches;
 
+    # Ports of a switch stay out of mDNS
+    # @compass local-names-mdns
+    systemd.network.networks = lib.mkIf config.networking.useNetworkd (
+      lib.concatMapAttrs (
+        _: switchCfg:
+        lib.concatMapAttrs (
+          name: intCfg:
+          lib.optionalAttrs (intCfg.type != "internal") {
+            "40-${name}".networkConfig.MulticastDNS = false;
+          }
+        ) switchCfg.interfaces
+      ) cfg.switches
+    );
+
     # Enable dpdk if configured
     environment.systemPackages = lib.mkIf enableDpdk [ pkgs.dpdk ];
     systemd.services.ovs-vswitchd = {

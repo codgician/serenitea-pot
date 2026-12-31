@@ -9,11 +9,6 @@ let
   hasDesktop = config.codgician.system.capabilities.hasDesktop;
   manageHostVm = !config.boot.isContainer && !config.codgician.system.wsl.enable;
   pubKeys = import (lib.codgician.secretsDir + "/pubkeys.nix");
-  networkConfig = {
-    MulticastDNS = true;
-    LLMNR = true;
-    LLDP = true;
-  };
   configureNetworking =
     !(config ? proxmoxLXC) || !config.proxmoxLXC.enable || config.proxmoxLXC.manageNetwork;
 in
@@ -33,6 +28,22 @@ in
       defaultText = lib.literalExpression "!config.boot.isContainer";
       description = "Linux kernel audit subsystem and auditd userspace daemon.";
     };
+  };
+
+  # Defaults for every link of networkd, including those a host defines itself
+  # @compass networkd-mdns-off-by-default
+  options.systemd.network.networks = lib.mkOption {
+    type =
+      with lib.types;
+      attrsOf (submodule {
+        config.networkConfig = lib.mkIf (cfg.enable && configureNetworking) (
+          lib.mapAttrs (_: lib.mkDefault) {
+            MulticastDNS = true;
+            LLMNR = true;
+            LLDP = true;
+          }
+        );
+      });
   };
 
   config = lib.mkIf cfg.enable {
@@ -103,11 +114,7 @@ in
       };
     };
 
-    # Enable mDNS
-    systemd.network.networks = lib.mkIf configureNetworking {
-      "99-ethernet-default-dhcp" = { inherit networkConfig; };
-      "99-wireless-client-dhcp" = { inherit networkConfig; };
-    };
+    # Enable mDNS on links of NetworkManager
     networking.networkmanager = {
       dns = "systemd-resolved";
       connectionConfig = {

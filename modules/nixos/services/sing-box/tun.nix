@@ -100,6 +100,7 @@ in
       networkConfig = {
         DNSDefaultRoute = false;
         KeepConfiguration = "yes";
+        MulticastDNS = false; # @compass local-names-mdns
       };
     };
 
