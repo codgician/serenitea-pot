@@ -18,7 +18,7 @@ Each drive is now on a device of its own below the interface. The interface's
  create mode 100644 tests/qtest/vmapple-drives-test.c
 
 diff --git a/hw/vmapple/bdif.c b/hw/vmapple/bdif.c
-index 4dc10c151d..d3d59a9875 100644
+index 4dc10c1..d3d59a9 100644
 --- a/hw/vmapple/bdif.c
 +++ b/hw/vmapple/bdif.c
 @@ -21,13 +21,27 @@
@@ -139,22 +139,22 @@ index 4dc10c151d..d3d59a9875 100644
 +
 +DEFINE_TYPES(bdif_types)
 diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
-index e1bfaa5e1c..ea2833a25b 100644
+index 306deba..2402245 100644
 --- a/tests/qtest/meson.build
 +++ b/tests/qtest/meson.build
-@@ -317,7 +317,8 @@ qtests_aarch64 = \
+@@ -318,7 +318,8 @@ qtests_aarch64 = \
    (config_all_devices.has_key('CONFIG_VMAPPLE_VIRTIO_BLK') and
     config_all_devices.has_key('CONFIG_ARM_VIRT') ?
     ['vmapple-virtio-blk-test'] : []) + \
 -  (config_all_devices.has_key('CONFIG_VMAPPLE') ? ['vmapple-save-test'] : []) + \
 +  (config_all_devices.has_key('CONFIG_VMAPPLE') ?
 +   ['vmapple-drives-test', 'vmapple-save-test'] : []) + \
-   (config_all_accel.has_key('CONFIG_TCG') and host_os == 'linux' and
-    config_all_devices.has_key('CONFIG_ARM_VIRT') ? ['sync-write-test'] : []) + \
    (config_all_accel.has_key('CONFIG_TCG') and
+    config_all_devices.has_key('CONFIG_VMAPPLE') ? ['vmapple-cpus-test'] : []) + \
+   (config_all_accel.has_key('CONFIG_TCG') and host_os == 'linux' and
 diff --git a/tests/qtest/vmapple-drives-test.c b/tests/qtest/vmapple-drives-test.c
 new file mode 100644
-index 0000000000..965147c6a8
+index 0000000..965147c
 --- /dev/null
 +++ b/tests/qtest/vmapple-drives-test.c
 @@ -0,0 +1,52 @@

@@ -24,6 +24,9 @@ lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
       src = old.metal2vulkan;
       patches = [ ./metal2vulkan-optional-features.patch ];
     };
+    # The driver of its video processor takes each frame from the CPU, which can halve the chroma on
+    # the way.
+    patches = (old.patches or [ ]) ++ [ ./reims-vgpu-444-frames.patch ];
   });
 
   reims-ctl-cix = reims-ctl.override { qemu-reims-vgpu = final.qemu-reims-vgpu-cix; };
