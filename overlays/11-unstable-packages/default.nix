@@ -2,6 +2,7 @@
 
 fromUnstable [
   "cider-2"
+  "nextcloud-talk-desktop"
   "splayer-next"
   "prl-tools"
   "sing-box"
