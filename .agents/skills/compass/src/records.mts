@@ -275,12 +275,17 @@ export function activeGoal(project: Project): string | undefined {
 
 /** Check the `@compass <id>` marks that point from the rest of the repository to a record. */
 function checkMarks(graph: Graph, { repo, root }: Project): void {
+  const successors = new Map([...graph.records.values()].flatMap(({ id, refs }) =>
+    refs.filter(({ key }) => key === "supersedes").map((ref): [string, string] => [ref.id, id])));
   const { stdout } = git(repo, "grep", "--untracked", "-I", "-n", "-o", "-E", "@compass [a-z0-9]+(-[a-z0-9]+)*",
     "--", ".", `:!${root}`, ":!.agents/skills/compass");
   for (const [, location = "", id = ""] of stdout.matchAll(/^(.*:\d+):@compass (.*)$/gm)) {
     graph.mentioned.add(id);
     if (!graph.records.has(id)) {
-      graph.errors.push(`${location}: marked record ${id} does not exist`);
+      const successor = successors.get(id);
+      graph.errors.push(`${location}: marked record ${id} ${successor
+        ? `was replaced by ${successor}; point the mark there once that record explains this code`
+        : "does not exist"}`);
     }
   }
 }

@@ -15,7 +15,7 @@ const usage = `Usage: compass <command>
   context                        List the active goal and every record
   diff [--base <rev>]            Show what changed in the records and the decisions it affects
   update                         Replace this copy of Compass with the latest one
-  hook (session-start | stop)    Answer an agent hook; JSON on stdin`;
+  hook session-start             Answer an agent hook; JSON on stdin`;
 
 /** Fetch the latest Compass and let its installer replace this copy. */
 function update({ repo }: Project): number {
@@ -45,8 +45,8 @@ export function main(args: string[]): number {
       console.log(tool.version);
     } else if (values.help || command === "help") {
       console.log(usage);
-    } else if (command === "hook session-start" || command === "hook stop") {
-      const answer = answerHook(command.slice(5), readFileSync(0, "utf8"));
+    } else if (command === "hook session-start") {
+      const answer = answerHook(readFileSync(0, "utf8"));
       if (answer) {
         console.log(answer);
       }

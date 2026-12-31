@@ -13,17 +13,11 @@ function ofKind({ records }: Graph, kind: Kind): CompassRecord[] {
   return [...records.values()].filter((record) => record.kind === kind);
 }
 
-/** Load the working tree, or throw everything that is wrong with it. */
-function validGraph(project: Project): Graph {
+export function showCheck(project: Project): void {
   const graph = checkProject(project);
   if (graph.errors.length) {
     throw new Error(graph.errors.join("\n"));
   }
-  return graph;
-}
-
-export function showCheck(project: Project): void {
-  const graph = validGraph(project);
   const count = (kind: Kind) => `${String(ofKind(graph, kind).length)} ${kind}s`;
   console.log(`Compass check passed: ${count("principle")}, ${count("fact")}, ${count("decision")}, ${count("spec")}`);
   const cited = new Set([...graph.records.values()].flatMap(({ refs }) => refs.map(({ id }) => id)));
@@ -38,7 +32,7 @@ export function showCheck(project: Project): void {
 }
 
 export function showContext(project: Project): void {
-  const graph = validGraph(project);
+  const graph = checkProject(project);
   const goal = activeGoal(project);
   if (goal) {
     console.log(`Active Goal: ${goal}`);
@@ -49,6 +43,9 @@ export function showContext(project: Project): void {
     for (const { id, lead } of records) {
       console.log(`- ${id}: ${lead}`);
     }
+  }
+  if (graph.errors.length) {
+    console.log([`Mistakes (${String(graph.errors.length)}):`, ...graph.errors.map((error) => `- ${error}`)].join("\n"));
   }
 }
 
@@ -78,7 +75,12 @@ function pieces(text: string): string[] {
   return result.filter(Boolean);
 }
 
-/** The removed and added pieces in reading order, as an indented diff block, or undefined if only the layout changed. */
+/** Lines that start with `-` or `+`, as a block that belongs to a list item. */
+function diffBlock(lines: string[]): string {
+  return ["  ```diff", ...lines.map((line) => `  ${line}`), "  ```"].join("\n");
+}
+
+/** The removed and added pieces in reading order, or undefined if only the layout changed. */
 function changes(beforeText: string, afterText: string): string | undefined {
   const before = pieces(beforeText);
   const after = pieces(afterText);
@@ -98,17 +100,17 @@ function changes(beforeText: string, afterText: string): string | undefined {
       i++;
       j++;
     } else if (i < before.length && (common[i + 1]?.[j] ?? 0) >= (common[i]?.[j + 1] ?? 0)) {
-      result.push(`  - ${before[i++] ?? ""}`);
+      result.push(`- ${before[i++] ?? ""}`);
     } else {
-      result.push(`  + ${after[j++] ?? ""}`);
+      result.push(`+ ${after[j++] ?? ""}`);
     }
   }
-  return result.length ? ["  ```diff", ...result, "  ```"].join("\n") : undefined;
+  return result.length ? diffBlock(result) : undefined;
 }
 
 /** Show what changed since `rev`, and the unchanged decisions that rely on something edited. */
 export function showDiff(project: Project, rev: string | undefined): void {
-  const head = validGraph(project);
+  const head = checkProject(project);
   const revision = resolveBase(project.repo, rev);
   const baseProject = projectAtRevision(project, revision);
   const base = loadGraph(revisionSources(baseProject, revision));
@@ -123,6 +125,7 @@ export function showDiff(project: Project, rev: string | undefined): void {
   }
   const edited = new Set<string>();
   const added = new Set<string>();
+  const current = new Set([...head.records.values()].flatMap(({ text }) => pieces(text)));
   for (const kind of kinds) {
     for (const { id, path, text, lead, refs } of ofKind(head, kind)) {
       const before = base.records.get(id);
@@ -138,8 +141,13 @@ export function showDiff(project: Project, rev: string | undefined): void {
         items.push(`- **Edited** ${kind} \`${id}\` (\`${path}\`)\n${changed}`);
       }
     }
-    for (const { id, path, lead } of ofKind(base, kind).filter(({ id }) => !head.records.has(id))) {
-      items.push(`- **Removed** ${kind} \`${id}\` (\`${path}\`) — ${lead}`);
+    for (const { id, path, text } of ofKind(base, kind).filter(({ id }) => !head.records.has(id))) {
+      const said = pieces(text);
+      // The text of a decision starts with its frontmatter and title.
+      const lost = said.slice(said.indexOf(`# ${id}`) + 1).filter((piece) => !current.has(piece));
+      items.push(`- **Removed** ${kind} \`${id}\` (\`${path}\`). ${lost.length
+        ? `Not carried over:\n${diffBlock(lost.map((piece) => `- ${piece}`))}`
+        : "Other records say all of it."}`);
     }
   }
   const affected = ofKind(head, "decision").flatMap(({ id, refs }) => {
@@ -156,8 +164,10 @@ export function showDiff(project: Project, rev: string | undefined): void {
   if (affected.length) {
     sections.push("## Do these decisions still hold?", "They did not change, but something they rely on did.", affected.join("\n"));
   }
-  if (base.errors.length) {
-    sections.push("## The earlier records had mistakes", "The comparison may be incomplete.", base.errors.map((error) => `- ${error}`).join("\n"));
+  for (const [title, { errors }] of [["## The records have mistakes", head], ["## The earlier records had mistakes", base]] as const) {
+    if (errors.length) {
+      sections.push(title, "The comparison may be incomplete.", errors.map((error) => `- ${error}`).join("\n"));
+    }
   }
   const report = `${sections.join("\n\n")}\n`;
   process.stdout.write(report);

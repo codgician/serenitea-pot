@@ -44,6 +44,8 @@ A record is worth more when it holds the reason than when it holds the case. Bef
 
 A list of exceptions or examples usually shares a reason. Record that, not the list. Also propose a principle when the owner corrects you twice for the same reason, or when two decisions give the same one.
 
+If a principle gave way to the choice, name it in **Cost & rejected.** and say why.
+
 Records cover this repository, and code elsewhere that it exists to maintain, such as patches on forks. If a choice is about any other repository, record it there when that repository uses Compass; otherwise follow its own conventions.
 
 Owners rarely announce a lasting choice. Watch for corrections ("I thought we agreed not to…"), preferences behind a request, and short approvals ("yes, do that") of something you proposed; in the last case the choice is in your message, not theirs.
@@ -53,13 +55,15 @@ Records are the only home for reasons and outside behavior. Do not repeat them i
 When you change code whose comment still explains a reason, check the reason, move it into a record, and leave the mark.
 
 - **Not sure, or in the middle of something?** Add a line to `.compass/inbox.md` and raise it before you finish: `- <kind> <slug>: <summary> (<evidence, or the owner's words>)`. Delete the line once the owner has settled it.
-- **Replacing a decision:** write the new file with the old ID in `supersedes`, delete the old file in the same change, and update decisions that listed it in `depends`. Never reuse a retired ID. To read a retired decision, run `git log -p -- docs/decisions/<slug>.md`.
+- **Replacing a decision:** write the new file with the old ID in `supersedes`, delete the old file in the same change, and update decisions that listed it in `depends`. Carry over whatever still holds, even a sentence that is not about the new choice; `compass diff` lists what you left out. Never reuse a retired ID. To read a retired decision, run `git log -p -- docs/decisions/<slug>.md`.
 - **Same subject, new details:** update specs and facts in place. Remove facts that nothing cites.
 - **Finishing a goal:** mark it `Done` once every criterion is checked, and make the next one `Active`.
 
 ## Before you finish
 
-If you touched any record, run `compass check`. It validates structure, not agreement, so the owner has to learn what changed. Run `compass diff` before you push, and list in your summary every goal, principle, decision and spec that you added, changed or removed. When you change or remove something that others may rely on, say what it was before and what it is now; its name alone is not enough.
+If you touched any record, run `compass check`. Mistakes in files that you did not change belong to somebody else's unfinished work: leave them, and do not report them.
+
+The check validates structure, not agreement, so the owner has to learn what changed. Run `compass diff` before you push, and list in your summary every goal, principle, decision and spec that you added, changed or removed. When you change or remove something that others may rely on, say what it was before and what it is now; its name alone is not enough.
 
 Principles always need the owner's approval first. For other records, follow what the owner or the repository's `AGENTS.md` says about asking first; if they say nothing, make the change and report it.
 

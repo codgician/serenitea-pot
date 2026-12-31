@@ -1,6 +1,6 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { sessionStart, stopProblem } from "./hook.mts";
+import { sessionStart } from "./hook.mts";
 
-// extensions/run-hook.ts starts this. A running session may have loaded an older version of that file.
-const { event, cwd } = workerData as { event: "session-start" | "stop"; cwd: string };
-parentPort?.postMessage(event === "stop" ? stopProblem(cwd) : sessionStart(cwd));
+// extensions/run-hook.ts starts this. A running session may have loaded an older version of that file, with other events.
+const { event, cwd } = workerData as { event: string; cwd: string };
+parentPort?.postMessage(event === "session-start" ? sessionStart(cwd) : undefined);

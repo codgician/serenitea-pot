@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { errorMessage, findProject, ifPresent, launcher } from "./config.mts";
-import { activeGoal, checkProject } from "./records.mts";
+import { activeGoal } from "./records.mts";
 
-// Every agent integration asks these functions what to say; only the delivery differs per host.
+// Every agent integration asks this file what to say; only the delivery differs per host.
 
 const inbox = ".compass/inbox.md";
 
@@ -33,22 +33,8 @@ export function sessionStart(cwd: string): string | undefined {
   }
 }
 
-/** Why the agent should not finish yet, or undefined when the records are valid. */
-export function stopProblem(cwd: string): string | undefined {
-  let errors: string[];
-  try {
-    const project = findProject(cwd);
-    errors = project ? checkProject(project).errors : [];
-  } catch (error) {
-    errors = [errorMessage(error)];
-  }
-  return errors.length
-    ? `[Compass] The records do not pass \`compass check\`:\n${errors.slice(0, 20).join("\n")}\nFix them and run \`${launcher} check\`. If you did not cause this and the task does not cover it, tell the user instead of changing the records.`
-    : undefined;
-}
-
-/** Answer one command hook: host JSON on stdin in, host JSON (or nothing) out. */
-export function answerHook(event: string, input: string): string | undefined {
+/** Answer the command hook for a new session: host JSON on stdin in, host JSON (or nothing) out. */
+export function answerHook(input: string): string | undefined {
   const parsed: unknown = JSON.parse(input.trim() || "{}");
   const payload = new Map<string, unknown>(Object.entries(parsed ?? {}));
   // Answer only the hooks written for Copilot, or every message would appear twice. @compass copilot-claude-settings
@@ -57,14 +43,7 @@ export function answerHook(event: string, input: string): string | undefined {
     return undefined;
   }
   const from = payload.get("cwd");
-  const cwd = typeof from === "string" ? from : process.cwd();
-
-  if (event === "stop") {
-    // One nudge per turn: a model that cannot fix the records must still be able to finish.
-    const reason = payload.get("stop_hook_active") === true ? undefined : stopProblem(cwd);
-    return reason && JSON.stringify({ decision: "block", reason });
-  }
-  const additionalContext = sessionStart(cwd);
+  const additionalContext = sessionStart(typeof from === "string" ? from : process.cwd());
   // @compass copilot-hook-output @compass codex-hook-output
   return additionalContext && JSON.stringify(copilot
     ? { additionalContext }
