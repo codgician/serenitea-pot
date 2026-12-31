@@ -8,6 +8,7 @@
       "https://cache.nixos-cuda.org"
       "https://noctalia.cachix.org"
       "https://cache.codgician.me/serenitea-pot"
+      "https://cache.codgician.me/nur-packages"
     ];
     extra-trusted-public-keys = [
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
@@ -15,6 +16,7 @@
       "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
       "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
       "serenitea-pot:VUehu1qpjbbS36ZAl38evHwG58jLFoRN+UZ5o4AwaUw="
+      "nur-packages:AbWm/DsIy5+TtVaW6GhiZX98nU6y5913NqjEXeeV8mA="
     ];
   };
 

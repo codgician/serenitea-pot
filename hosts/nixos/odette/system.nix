@@ -161,7 +161,11 @@ in
       gimp
       chatgpt
       azure-cli
-    ];
+      musescore
+    ] ++ (with pkgs.nur.repos.codgician; [
+      pippin
+      nanokvm-usb
+    ]);
   };
 
   # @compass odette-networkmanager-only
