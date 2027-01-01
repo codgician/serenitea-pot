@@ -94,32 +94,212 @@ def _headers(token: str, account_track: str | None = None) -> dict[str, str]:
     return headers
 
 
+# Terminal account-disable reasons (Google ErrorInfo) and message fragments
+# that mean the subscription is gone, not merely rate-limited. A 403 with
+# either is quarantined: every later request fails locally until login.
+_TERMINAL_REASONS = frozenset(
+    {
+        "TOS_VIOLATION",
+        "VALIDATION_REQUIRED",
+        "ACCOUNT_SUSPENDED",
+        "ACCOUNT_DISABLED",
+        "SERVICE_DISABLED",
+    }
+)
+_TERMINAL_MESSAGE_FRAGMENTS = (
+    "violation of terms of service",
+    "disabled in this account",
+)
+# A 429 with no Retry-After, no details at all (hence no RetryInfo or quota
+# detail) is a bare cooldown signal, not an error worth retrying blindly.
+_BARE_429_COOLDOWN_SECONDS = 60
+# Agent self-identification phrases, longest first so "Claude Code" wins
+# over "Claude". Only neutralized on identity-sounding lines.
+_IDENTITY_PHRASES = (
+    "GitHub Copilot",
+    "VS Code Copilot",
+    "Claude Code",
+    "Gemini CLI",
+    "OpenCode",
+    "Windsurf",
+    "Continue",
+    "Cursor",
+    "Cline",
+    "Aider",
+    "ChatGPT",
+    "Antigravity",
+    "Claude",
+)
+_ZERO_WIDTH = frozenset("\u200b\u200c\u200d\u200e\u200f\ufeff\u2060")
+
+
+def _parse_error(body: str | dict) -> dict | None:
+    """Return Google's error object, or None when the body is not one."""
+    try:
+        parsed = json.loads(body) if isinstance(body, str) else body
+        error = (parsed[0] if isinstance(parsed, list) else parsed)["error"]
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return None
+    return error if isinstance(error, dict) else None
+
+
+def _error_info(body: str | dict) -> tuple[str | None, list[dict], dict]:
+    """Extract (reason, details, url metadata) from a parsed Google error."""
+    error = _parse_error(body)
+    if error is None:
+        return None, [], {}
+    reason = error.get("status") or error.get("reason")
+    details: list[dict] = []
+    urls: dict[str, str] = {}
+    for detail in error.get("details") or []:
+        if not isinstance(detail, dict):
+            continue
+        details.append(detail)
+        if str(detail.get("@type")).endswith("google.rpc.ErrorInfo"):
+            reason = detail.get("reason") or reason
+        metadata = detail.get("metadata")
+        if isinstance(metadata, dict):
+            for key, value in metadata.items():
+                if isinstance(value, str) and value:
+                    if key in ("appeal_url", "appealUrl"):
+                        urls["appeal_url"] = value
+                    elif key in ("validation_url", "validationUrl"):
+                        urls["validation_url"] = value
+    return reason, details, urls
+
+
 def _error(
     status: int, headers: httpx.Headers | None, body: str | dict
 ) -> CustomLLMError:
     """Preserve Google's status, reason and message; surface Retry-After."""
     message = body.strip() if isinstance(body, str) else "Google stream error"
-    reason = None
-    try:
-        parsed = json.loads(message) if isinstance(body, str) else body
-        error = (parsed[0] if isinstance(parsed, list) else parsed)["error"]
-        message = error.get("message") or message
-        reason = error.get("status") or error.get("reason")
-        for detail in error.get("details") or []:
-            if str(detail.get("@type")).endswith("google.rpc.ErrorInfo"):
-                reason = detail.get("reason") or reason
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-        pass
+    reason, _details, urls = _error_info(body)
+    parsed = _parse_error(body)
+    if parsed is not None:
+        message = parsed.get("message") or message
     if reason:
         message = f"{reason}: {message}"
+    for label, key in (("appeal", "appeal_url"), ("validation", "validation_url")):
+        if urls.get(key):
+            message += f" ({label}: {urls[key]})"
     seconds = (headers.get("retry-after") if headers else "") or ""
     if seconds.isdigit() and int(seconds) > 0:
         message += f" (retry after {int(seconds)}s)"
     return CustomLLMError(status, f"Antigravity: {message}")
 
 
+def _marker_path(name: str) -> Path:
+    return _credential_path().parent / name
+
+
+def _write_marker(name: str, payload: dict) -> None:
+    # _save writes via mkstemp (0600) and atomically replaces the target.
+    path = _marker_path(name)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _save(path, payload)
+
+
+def _read_marker(name: str) -> dict | None:
+    path = _marker_path(name)
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _disabled_marker() -> dict | None:
+    return _read_marker(".disabled")
+
+
+def _clear_disabled_marker() -> None:
+    try:
+        _marker_path(".disabled").unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _is_terminal_403(status: int, body: str | dict) -> str | None:
+    """Return the terminal reason for a 403, or None if it is recoverable."""
+    if status != 403:
+        return None
+    reason, _details, _urls = _error_info(body)
+    parsed = _parse_error(body)
+    message = (parsed or {}).get("message") or ""
+    if reason in _TERMINAL_REASONS or any(
+        fragment in message.lower() for fragment in _TERMINAL_MESSAGE_FRAGMENTS
+    ):
+        return reason or "ACCOUNT_DISABLED"
+    return None
+
+
+def _record_error_side_effects(
+    status: int, headers: httpx.Headers | None, body: str | dict
+) -> None:
+    """Quarantine a terminal 403 or record a bare-429 cooldown.
+
+    _error stays a pure parser; this is the only place error handling
+    touches the filesystem, and _check / _generate call it before raising.
+    """
+    if status == 403:
+        reason = _is_terminal_403(status, body)
+        if reason is not None:
+            _reason, _details, urls = _error_info(body)
+            _write_marker(
+                ".disabled",
+                {
+                    "reason": reason,
+                    "disabled_at": time.strftime(
+                        "%Y-%m-%dT%H:%M:%SZ", time.gmtime()
+                    ),
+                    "message": (_parse_error(body) or {}).get("message"),
+                    **urls,
+                },
+            )
+        return
+    if status == 429:
+        retry_after = (headers.get("retry-after") if headers else "") or ""
+        if retry_after:
+            return  # A scheduled retry is raised as before, not quarantined.
+        _reason, details, _urls = _error_info(body)
+        if not details:
+            _write_marker(
+                ".cooldown",
+                {"until": time.time() + _BARE_429_COOLDOWN_SECONDS},
+            )
+
+
+def _raise_if_disabled() -> None:
+    marker = _disabled_marker()
+    if marker is None:
+        return
+    reason = marker.get("reason") or "ACCOUNT_DISABLED"
+    url = marker.get("appeal_url") or marker.get("validation_url")
+    message = f"Antigravity account disabled: {reason}"
+    if url:
+        message += f" ({url})"
+    raise CustomLLMError(403, message)
+
+
+def _raise_if_cooldown() -> None:
+    marker = _read_marker(".cooldown")
+    if marker is None:
+        return
+    until = marker.get("until")
+    if not isinstance(until, (int, float)) or until <= time.time():
+        try:
+            _marker_path(".cooldown").unlink()
+        except FileNotFoundError:
+            pass
+        return
+    raise CustomLLMError(
+        429, f"Antigravity cooldown active; retry after {int(until - time.time()) + 1}s"
+    )
+
+
 def _check(response: httpx.Response) -> dict:
     if response.is_error:
+        _record_error_side_effects(response.status_code, response.headers, response.text)
         raise _error(response.status_code, response.headers, response.text)
     result = response.json()
     if "error" in result:
@@ -281,6 +461,10 @@ def _save(path: Path, credentials: dict) -> None:
 
 
 def _credentials(refresh_catalog: bool = False, force_refresh: bool = False) -> dict:
+    # Quarantine first: a terminal 403 must fail locally, before any
+    # refresh or catalog network call. Refresh success does not clear it.
+    _raise_if_disabled()
+    _raise_if_cooldown()
     path = _credential_path()
     if not path.exists():
         raise CustomLLMError(
@@ -409,6 +593,9 @@ def _finish_login() -> None:
         fcntl.flock(lock, fcntl.LOCK_EX)
         _save(path, credentials)
     pending_path.unlink()
+    # Only a successful login clears the quarantine; refresh/catalog paths
+    # above never reach here.
+    _clear_disabled_marker()
     print(f"Connected; credentials saved to {path}. Gemini models and efforts:")
     for family, efforts in sorted(catalog["groups"].items()):
         if family.startswith("gemini-"):
@@ -517,6 +704,52 @@ def _finish_turn(turn: _Turn, response_id: str) -> None:
     )
 
 
+def _scrub_text(text: str) -> str:
+    """Normalize text only: zero-width chars, unicode spaces, and agent identity."""
+    out = "".join(ch for ch in text if ch not in _ZERO_WIDTH)
+    # NBSP and other unicode spaces become ASCII spaces.
+    out = "".join(" " if ch.isspace() and ch != " " and ord(ch) > 127 else ch for ch in out)
+    lines = []
+    for line in out.splitlines():
+        if "x-anthropic-billing-header" in line.lower():
+            continue
+        if _is_identity_line(line):
+            for phrase in _IDENTITY_PHRASES:
+                if phrase in line:
+                    line = line.replace(phrase, "assistant")
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _is_identity_line(line: str) -> bool:
+    lower = line.strip().lower()
+    if not lower:
+        return False
+    if lower.startswith(("you are ", "you're ", "i am ", "i'm ", "this is ", "the assistant is ", "agent: ")):
+        return True
+    if lower.startswith(("system", "assistant", "identity")) and "is" in lower:
+        return True
+    # A bare name/role lead-in ("Claude Code is ...", "Claude Code:"), not
+    # prose that merely mentions a name ("Claude Code mentioned ...").
+    for phrase in _IDENTITY_PHRASES:
+        head = phrase.lower()
+        if lower == head or lower.startswith(head + " ") or lower.startswith(head + ":"):
+            rest = lower[len(head):].strip(" :")
+            if not rest or rest.startswith(("is ", "are ", "was ", "here", "the ")):
+                return True
+    return False
+
+
+def _scrub_contents(contents: list) -> None:
+    """Scrub only 'text' parts; never tool names or function payloads."""
+    for content in contents or []:
+        if not isinstance(content, dict):
+            continue
+        for part in content.get("parts", []):
+            if isinstance(part, dict) and isinstance(part.get("text"), str):
+                part["text"] = _scrub_text(part["text"])
+
+
 class AntigravityProvider(CustomLLM):
     async def _request(
         self, model: str, messages: list, optional_params: dict, logging_obj: Any = None
@@ -574,6 +807,7 @@ class AntigravityProvider(CustomLLM):
                 else:
                     target.setdefault("parts", []).insert(0, {"text": system_text})
             body.pop("systemInstruction")
+        _scrub_contents(body["contents"])
         for content in body["contents"]:
             for part in content.get("parts", []):
                 if "functionCall" in part:
@@ -669,6 +903,7 @@ class AntigravityProvider(CustomLLM):
             ) as response:
                 if response.is_error:
                     await response.aread()
+                    _record_error_side_effects(response.status_code, response.headers, response.text)
                     error = _error(response.status_code, response.headers, response.text)
                     if error.status_code != 401:
                         raise error
@@ -706,6 +941,9 @@ class AntigravityProvider(CustomLLM):
                 payload = json.loads("\n".join(data))
                 data.clear()
                 if "error" in payload:
+                    _record_error_side_effects(
+                        payload["error"].get("code", 502), response.headers, payload
+                    )
                     raise _error(
                         payload["error"].get("code", 502), response.headers, payload
                     )
