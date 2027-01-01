@@ -18,13 +18,13 @@ Check each claim against the current code. An explanation can describe a plan th
 
 ## 2. Pick candidates
 
-Keep a candidate only if a new session would likely choose wrongly without it. Drop anything the code already makes obvious. A comment or document that explains it well is no reason to drop it: the explanation belongs in a record.
+Keep a candidate only if a new session would likely choose wrongly without it, and would not be looking at the one place in the code that could tell it. Drop anything the code already makes obvious, and anything that a comment at the right place explains. If that comment is missing, propose it instead of a record.
 
 | Kind | What to look for |
 |---|---|
 | Decision | A choice with a real cost, or an alternative someone might reasonably return to |
 | Spec | A promise that users, other repositories or other machines depend on |
-| Fact | Outside behavior that a workaround exists for |
+| Fact | Outside behavior that several choices or workarounds rest on |
 | Goal | Only what the owner is working on now, never past milestones |
 | Principle | Only what the owner says in their own words; you may point out a pattern and ask |
 
@@ -52,7 +52,7 @@ Do not ask about something you can check yourself.
 - **Outdated:** drop it, and tell the owner what is left to clean up. Do not change code in the same step.
 - **Fact:** repeat the observation before you write it, and use today's date. If the behavior is gone, tell the owner which workaround may no longer be needed.
 
-Delete each line from the inbox as you settle it. In the same change, remove the old explanation from the comment, `AGENTS.md` or document it came from, and leave `@compass <slug>` where code depends on it.
+Delete each line from the inbox as you settle it. In the same change, remove the explanation from `AGENTS.md` or the document it came from. Comments stay, and can name the record after what they say: `@compass <slug>`.
 
 ## 5. Stop
 

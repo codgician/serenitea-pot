@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ifPresent, type Project } from "./config.mts";
 import { projectAtRevision, resolveBase, revisionFile, revisionSources } from "./git.mts";
@@ -159,7 +159,7 @@ export function showDiff(project: Project, rev: string | undefined): void {
   if (items.length) {
     sections.push(items.join("\n"));
   } else {
-    sections.push("No records changed. Does this change alter a contract, rely on new external evidence, or make a lasting choice?");
+    sections.push("No records changed.");
   }
   if (affected.length) {
     sections.push("## Do these decisions still hold?", "They did not change, but something they rely on did.", affected.join("\n"));
@@ -169,9 +169,5 @@ export function showDiff(project: Project, rev: string | undefined): void {
       sections.push(title, "The comparison may be incomplete.", errors.map((error) => `- ${error}`).join("\n"));
     }
   }
-  const report = `${sections.join("\n\n")}\n`;
-  process.stdout.write(report);
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
-  }
+  console.log(sections.join("\n\n"));
 }

@@ -24,7 +24,7 @@ export function sessionStart(cwd: string): string | undefined {
       lines.push(`${String(candidates.length)} open in ${inbox}, for the owner to settle when it fits the task:`, ...candidates.slice(0, 5));
     }
     lines.push(
-      "Before changing behavior, use the compass skill. When the owner states a lasting choice, constraint or promise about this repository, or approves one you proposed, record it before you finish.",
+      "Before changing behavior, use the compass skill. When the owner states a lasting choice, constraint or promise about this repository, or approves one you proposed, leave it where the next session will see it before you finish: in a comment at the code it is about, or in a record if there is no such code.",
       `CLI: ${launcher}`,
     );
     return lines.join("\n");
@@ -44,7 +44,7 @@ export function answerHook(input: string): string | undefined {
   }
   const from = payload.get("cwd");
   const additionalContext = sessionStart(typeof from === "string" ? from : process.cwd());
-  // @compass copilot-hook-output @compass codex-hook-output
+  // Each agent reads only its own field. @compass copilot-hook-output @compass codex-hook-output
   return additionalContext && JSON.stringify(copilot
     ? { additionalContext }
     : { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } });

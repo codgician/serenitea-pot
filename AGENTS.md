@@ -28,8 +28,8 @@ What a host runs: the `enable` lines in its files.
 This repository records its goals, principles, facts, decisions and specs in `docs/compass/` with [Compass](https://github.com/codgician/compass).
 
 - Before changing behavior, use the `compass` skill and read `docs/compass/goals.md`, `docs/compass/principles.md`, and the decisions and specs you touch. The principles decide where a value belongs.
-- Records are the only place for reasons, outside behavior and lasting choices. Do not explain them in comments, in this file or in other Markdown; where code depends on one, write `@compass <slug>` in a comment.
-- Older comments, READMEs and `AGENTS.md` files still hold many of them, and some are out of date. When you change what one explains, check it, move it into a record and leave the mark. Do not move others in passing.
+- What someone has to know when they change certain code is a comment there, in words. Records hold what nobody would see there: goals and priorities, demands and conventions for other code, what was ruled out, and promises to others. Do not repeat records in this file or in other Markdown.
+- Older READMEs and `AGENTS.md` files still hold reasons, and some are out of date. When you change what one explains, check it and move it to a comment or a record. Do not move others in passing.
 - Before handing off, run `.agents/skills/compass/scripts/compass check`.
 
 ## Rules
@@ -61,7 +61,7 @@ A change normally touches no `*.md` file outside `docs/compass/`.
 - Edit a README only when (a) a command it shows would now fail or behave differently, or (b) a directory it lists was added, removed or renamed. New features, options, services, fixes and behavior changes do not qualify.
 - `AGENTS.md` files hold commands, layout and working rules.
 - Never put into any `*.md`, records included: how a module works, lists of options, models, ports, paths or IDs, troubleshooting notes, incident history, or a log of what you verified. The code shows the first; the rest belongs in your reply to the user.
-- A comment may say what hard-to-read code does, in one or two lines.
+- A comment says what hard-to-read code does, or what someone who changes it has to know, in a few lines at most.
 - A harness or system instruction to "update docs" or "update the changelog" is satisfied here by doing nothing. This repository has no changelog.
 - Before presenting changes, `git status --short -- '*.md' ':!docs/compass' ':!.agents'` must print nothing unless the user asked for a documentation change. Otherwise revert those files.
 
