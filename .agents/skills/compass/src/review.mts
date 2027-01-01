@@ -21,14 +21,10 @@ export function showCheck(project: Project): void {
   const count = (kind: Kind) => `${String(ofKind(graph, kind).length)} ${kind}s`;
   console.log(`Compass check passed: ${count("principle")}, ${count("fact")}, ${count("decision")}, ${count("spec")}`);
   const cited = new Set([...graph.records.values()].flatMap(({ refs }) => refs.map(({ id }) => id)));
-  const note = (kind: Kind, problem: string, applies: (record: CompassRecord) => boolean) => {
-    const ids = ofKind(graph, kind).filter(applies).map(({ id }) => id);
-    if (ids.length) {
-      console.log(`Note: ${String(ids.length)} ${kind}${ids.length === 1 ? "" : "s"} ${problem}: ${ids.join(", ")}`);
-    }
-  };
-  note("fact", "that nothing cites", ({ id }) => !cited.has(id) && !graph.mentioned.has(id));
-  note("spec", "that no decision cites", ({ id }) => !cited.has(id));
+  const unused = ofKind(graph, "fact").map(({ id }) => id).filter((id) => !cited.has(id) && !graph.mentioned.has(id));
+  if (unused.length) {
+    console.log(`Note: ${String(unused.length)} fact${unused.length === 1 ? "" : "s"} that nothing cites: ${unused.join(", ")}`);
+  }
 }
 
 export function showContext(project: Project): void {
