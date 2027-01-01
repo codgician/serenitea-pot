@@ -17,6 +17,9 @@ let
   domain = "dendro.${lib.codgician.zone}";
   types = lib.types;
   defaultStateDir = "/var/lib/${serviceName}";
+  # forkit's check downloads these files from `main` by name. When one comes, goes or gets another
+  # name, change it there too:
+  # https://github.com/codgician/forkit/blob/main/checks/litellm/gateway.py
   hooksDir = ./hooks;
   favicon =
     (pkgs.fetchurl {
