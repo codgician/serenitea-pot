@@ -1,6 +1,5 @@
 ---
 date: 2026-12-27
-facts: [libvirt-dead-qemu, panthor-timeout-beside-short-programs]
 depends: [macos-on-libvirt]
 ---
 

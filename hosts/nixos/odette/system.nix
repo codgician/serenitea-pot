@@ -29,7 +29,7 @@ in
   codgician = {
     services = {
       nixos-vscode-server.enable = true;
-      gnome.enable = true; # @compass gnome-desktop
+      gnome.enable = true; # Chosen for the touch screen. @compass gnome-desktop
       rasdaemon.enable = true;
       steam.enable = true;
       intune = {
@@ -61,7 +61,9 @@ in
       auto-upgrade.enable = true;
       common.audio.enable = true;
       impermanence.enable = true;
-      secure-boot.enable = true; # @compass odette-boot-threat-model
+      # Against rootkits, not against someone who opens the machine.
+      # @compass odette-boot-threat-model
+      secure-boot.enable = true;
     };
 
     virtualization = {
@@ -171,10 +173,11 @@ in
       ]);
   };
 
-  # @compass odette-networkmanager-only
+  # For every network, also the link to jahoda. networkd would be a second manager for one cable,
+  # and the sing-box module would then apply its settings for networkd here.
   networking.networkmanager = {
     enable = true;
-    # @compass networkmanager-profiles-after-start
+    # Otherwise NetworkManager gives the link a profile of its own before ours is loaded.
     settings.main.no-auto-default = "interface-name:thunderbolt0";
 
     # Direct link to jahoda through the dock. The kernel creates the interface

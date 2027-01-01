@@ -41,8 +41,10 @@
   # Connected to UPS
   codgician.power.ups.devices.br1500g.sku = "br1500g";
 
-  # Specify boot-0 as the primary ESP partition. @compass both-esps-installed
+  # Specify boot-0 as the primary ESP partition
   boot.loader.efi.efiSysMountPoint = "/boot-0";
+  # Not copied from /boot-0 by an activation script: auto-upgrade runs `nixos-rebuild boot`, which
+  # skips those and would leave /boot-1 one generation behind.
   boot.lanzaboote.extraEfiSysMountPoints = [ "/boot-1" ];
 
   # Mount efi partitions at boot

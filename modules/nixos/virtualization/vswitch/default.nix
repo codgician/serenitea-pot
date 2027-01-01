@@ -160,7 +160,7 @@ in
       );
     }) cfg.switches;
 
-    # Ports of a switch stay out of mDNS
+    # Ports of a switch stay out of mDNS: the switch takes every packet that reaches them.
     # @compass local-names-mdns
     systemd.network.networks = lib.mkIf config.networking.useNetworkd (
       lib.concatMapAttrs (

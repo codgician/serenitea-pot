@@ -27,7 +27,7 @@ in
   options.codgician.services.redis = {
     package = lib.mkPackageOption pkgs "redis" { default = "valkey"; };
 
-    # @compass dependencies-declared-to-provider
+    # Access and start order follow from `units`. @compass dependencies-declared-to-provider
     instances = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule (

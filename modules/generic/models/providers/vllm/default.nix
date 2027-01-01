@@ -27,7 +27,9 @@ in
     models."muse-glimmer-1.5-30b" = {
       # Seppia on paimon
       apiBase = "http://192.168.0.22:8003/v1";
-      # @compass agent-window-below-server
+      # Half of what Seppia accepts. Agents let their sessions grow to this size, and a prompt that
+      # is not in the cache takes 5 minutes at 473K tokens and 17 at 1M, while all others wait.
+      # Without these limits LiteLLM advertises the server's own, and no images or tools.
       contextWindow = 524288;
       maxInputTokens = 524288;
       maxOutputTokens = 131072;

@@ -1,6 +1,5 @@
 ---
 date: 2026-12-27
-facts: [rtx-4090d-no-fp4]
 specs: [self-hosted-model-requirements]
 ---
 

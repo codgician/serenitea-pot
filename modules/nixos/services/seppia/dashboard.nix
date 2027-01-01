@@ -1,4 +1,14 @@
-# Which metrics and expressions may be used: @compass inference-dashboard-native-metrics
+# Only what the server measures itself, in forms that cannot mislead.
+# @compass inference-dashboard-native-metrics
+#
+# Some metrics do not mean what their names suggest (Seppia 0.8.5):
+# - The token counters grow only when a request finishes, by its whole size. The prompt counter
+#   includes cached tokens.
+# - The counts of ttft and itl grow with every token sent. Tokens accepted in one round arrive
+#   together, so percentiles of itl say little.
+# - seppia_kv_cache_usage_ratio is the length of one session relative to the limit, and the bytes
+#   are the memory set aside. Neither says how full the cache is.
+# - seppia_live_prefill_tok_s reads far too high when prompts are short.
 with import ../grafana/panels.nix;
 let
   # Seppia's own buckets, without estimating a percentile between them

@@ -5,8 +5,8 @@
   networking = {
     interfaces.enp193s0f0v1.useDHCP = true;
 
-    # Use systemd-resolved inside the container
-    # @compass nixos-container-resolv-conf
+    # Use systemd-resolved inside the container, which otherwise copies the host's resolv.conf:
+    # https://github.com/NixOS/nixpkgs/issues/162686
     useHostResolvConf = lib.mkForce false;
   };
 

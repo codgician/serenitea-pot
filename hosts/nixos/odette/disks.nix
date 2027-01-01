@@ -1,6 +1,6 @@
 {
   # mkluksfixate binds each volume to the PCR 15 value left by the volumes before it.
-  # @compass disk-unlock-per-host
+  # Repeated in every host on purpose: a disk layout is migrated one machine at a time.
   boot.initrd.systemd.services = {
     "systemd-cryptsetup@cryptswap" = {
       overrideStrategy = "asDropin";

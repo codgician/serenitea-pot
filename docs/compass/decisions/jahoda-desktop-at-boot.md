@@ -1,7 +1,7 @@
 ---
 date: 2026-12-31
 principles: [recover-or-report]
-facts: [identity-broker-needs-display, gdm-headless-unit-on-nixos, gdm-remote-login-joins-headless, gnome-session-restarts-bus]
+facts: [identity-broker-needs-display]
 depends: [jahoda-for-the-agent, jahoda-keyring-at-boot, jahoda-remote-login]
 ---
 

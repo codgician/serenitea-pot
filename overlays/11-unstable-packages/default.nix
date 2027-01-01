@@ -11,5 +11,7 @@ fromUnstable [
   "zfs_unstable"
   "matrix-tuwunel"
   "looking-glass-client"
-  "nut" # @compass nut-usb-disconnect-hangs-driver
+  # 2.8.5 in nixos-26.11 hangs for good once its UPS drops off USB:
+  # https://github.com/networkupstools/nut/issues/3437
+  "nut"
 ]

@@ -46,18 +46,17 @@ let
       name = "cix-kernel-fixes";
       patch = ./kernel-fixes.patch;
     }
-    # @compass sky1-firmware-power-rails
+    # Keeps the power rails that the firmware turned on, such as that of the root SSD.
     {
       name = "cix-acpi-power-state";
       patch = ./acpi-power-state.patch;
     }
-    # Keeps EFI runtime calls and optee calls from overlapping.
-    # @compass sky1-optee-efi-deadlock
+    # Keeps EFI runtime calls and optee calls from overlapping, which can leave one waiting forever.
     {
       name = "efi-optee-serialize";
       patch = ./efi-optee-serialize.patch;
     }
-    # Arms only deadlines that can still fire. @compass sky1-gpt-missed-event
+    # Arms only deadlines that can still fire. A missed one hangs the machine.
     {
       name = "sky1-gpt-broadcast";
       patch = ./sky1-gpt-broadcast.patch;
@@ -68,20 +67,17 @@ let
       name = "sky1-gpu-no-slc";
       patch = ./sky1-gpu-no-slc.patch;
     }
-    # Reclaims GPU memory without waiting for GPU jobs.
-    # @compass panthor-reclaim-stall
+    # Reclaims GPU memory without waiting for GPU jobs, which stopped the GPU for minutes.
     {
       name = "panthor-reclaim-stall";
       patch = ./panthor-reclaim-stall.patch;
     }
-    # Restarts programs that the GPU's firmware left waiting.
-    # @compass panthor-timeout-beside-short-programs
+    # Restarts programs that the GPU's firmware left waiting when another one started or ended.
     {
       name = "panthor-forgotten-resource";
       patch = ./panthor-forgotten-resource.patch;
     }
-    # Makes video buffers without moving memory for them.
-    # @compass videobuf2-compaction-stall
+    # Makes video buffers without moving memory for them, which took seconds once files filled it.
     {
       name = "vb2-dma-sg-stall";
       patch = ./vb2-dma-sg-stall.patch;

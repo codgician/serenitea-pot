@@ -21,9 +21,10 @@ in
         user = "codgi";
       };
 
-      # @compass gnome-desktop
+      # The same desktop on every machine that has one. @compass gnome-desktop
       gnome = {
         enable = true;
+        # With the owner's password, from every network that jahoda is on.
         # @compass jahoda-remote-login
         remoteLogin = {
           enable = true;
@@ -49,7 +50,8 @@ in
         };
       };
 
-      # Samba share for /code (dev-optimized for Windows 11 client over Thunderbolt)
+      # Samba share for /code, made for a Windows PC and tuned for development from there.
+      # It stays even if that PC no longer uses it, because odette may.
       samba = {
         enable = true;
         users = [ "codgi" ];
@@ -204,7 +206,7 @@ in
 
     home.stateVersion = "26.11";
 
-    # @compass jahoda-for-the-agent
+    # For work and the agent, nothing private. @compass jahoda-for-the-agent
     home.packages = with pkgs; [
       # Microsoft Intune (compliance) tooling
       microsoft-edge

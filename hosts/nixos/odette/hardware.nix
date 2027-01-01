@@ -38,7 +38,8 @@ in
     kernelParams = [
       "iommu.passthrough=0"
       "intel_iommu=on"
-      "i915.enable_guc=3" # @compass odette-i915
+      # Stay on i915 until xe runs stably here. It hung in September 2026.
+      "i915.enable_guc=3"
       # Chromebook DMI selects community firmware; pin only the paired topology.
       "snd_sof.tplg_filename=sof-adl-max98390-rt5682.tplg"
       # Charge DMA-BUF heap buffers to the allocating cgroup, so Android's count
@@ -47,7 +48,9 @@ in
     ];
     kernelPackages = pkgs.linuxPackages_latest;
     kernelPatches = [
-      # The cros-ec-typec patches: @compass odette-usb-c-mode-in-kernel
+      # The cros-ec-typec patches let Linux choose the USB-C mode. The embedded controller cannot
+      # tell whether Linux is ready, and chose too early. coreboot does not describe the USB4 ports
+      # either; the kernel should find them the way it does elsewhere.
       # Upstream v3: https://lore.kernel.org/all/20261028090932.27053-1-akuchynski@chromium.org/
       {
         name = "cros-ec-typec-priority-mode-selection";
@@ -231,7 +234,8 @@ in
     # Keep the board's amp parameters and use Nixpkgs' paired IPC3 firmware/topology.
     firmware = lib.mkBefore [
       pkgs.redrix.max98390-firmware
-      pkgs.sof-firmware # @compass odette-stock-audio
+      # Not the ChromeOS community's, which lost sound after suspend. @compass odette-stock-audio
+      pkgs.sof-firmware
     ];
     bluetooth.enable = true;
     enableRedistributableFirmware = true;
@@ -290,7 +294,8 @@ in
 
   # Set PL1/PL2 from the current AC state; Redrix advertises a 35 W PL2.
   # Leave PL4 unchanged; clear any lingering intel_pstate cap.
-  # @compass odette-battery-power-loss
+  # On battery, a high load once cut all power to odette, and the cause is unknown. The limit of
+  # 35 W there is a precaution, not a proven fix.
   systemd.services.rapl-power-limit-select = {
     description = "Set the RAPL power limit and turbo ceiling for the current AC/battery state";
     wantedBy = [ "multi-user.target" ];

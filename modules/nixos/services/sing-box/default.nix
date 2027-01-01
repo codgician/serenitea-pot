@@ -103,7 +103,8 @@ in
       owner = user;
       inherit group;
       mode = "0600";
-      # @compass sops-nix-restart-starts-unit
+      # sops-nix also starts a unit that was not running, so leave out one that does not start by
+      # itself.
       restartUnits = lib.optional cfg.autoStart "sing-box.service";
     });
   };

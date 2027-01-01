@@ -1,6 +1,6 @@
 ---
 date: 2026-12-27
-facts: [seppia-metric-meanings, grafana-rate-interval]
+facts: [grafana-rate-interval]
 depends: [grafana-dashboard-layout]
 ---
 

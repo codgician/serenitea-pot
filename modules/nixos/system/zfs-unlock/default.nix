@@ -172,7 +172,9 @@ in
 
     boot.zfs.requestEncryptionCredentials = lib.mkDefault false;
 
-    # @compass nixos-initrd-secrets-not-kept @compass unlock-pcrs-in-credential
+    # TPM2-sealed, so not secret: ship as store content rather than `boot.initrd.secrets`, whose
+    # sources are not GC roots and vanish. Which PCRs unlock a pool stands in the header of its
+    # credential. An option for them would be a second copy that nothing reads.
     boot.initrd.systemd.contents = lib.listToAttrs (
       map (d: {
         name = d.credPath;

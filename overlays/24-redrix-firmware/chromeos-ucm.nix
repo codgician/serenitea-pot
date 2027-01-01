@@ -14,7 +14,7 @@ stdenvNoCC.mkDerivation {
     hash = "sha256-WaYVIdb6tenRIk1Xh5YhzFuhQ5gWhuim1AQbsjGciVE=";
     stripRoot = false;
   };
-  # Sets the amplifier gain. @compass redrix-amplifier-safe-gain
+  # Sets the amplifiers to -11 dB, as ChromeOS does on a laptop without factory calibration.
   patches = [ ./ucm/linux-adaptation.patch ];
 
   installPhase = ''

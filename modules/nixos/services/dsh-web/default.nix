@@ -49,6 +49,7 @@ let
     ]
   );
 
+  # Only the page for nginx gets the launch link with its token, not the journal.
   # @compass nginx-logs-omit-secrets
   start = pkgs.writeShellScript "dsh-web-start" ''
     umask 027
@@ -97,7 +98,6 @@ in
   config = lib.mkMerge [
     {
       codgician.services.nginx.reverseProxies.${serviceName} = {
-        # @compass dsh-login-handoff
         domains = [ "moongazer.${lib.codgician.zone}" ];
         # Whoever passes gets a shell as the service user.
         authelia.users = [ "codgician" ];
@@ -129,7 +129,9 @@ in
           "/".extraConfig = proxyConfig;
 
           # Only the index exchanges the launch token. When dsh refuses it,
-          # hand the browser the current launch URL.
+          # hand the browser the current launch URL. dsh has no fixed token and
+          # no way to trust a proxy, and without a token every local process
+          # could connect to it.
           "= /" = {
             extraConfig = proxyConfig;
             authelia.onUpstreamUnauthorized = ''

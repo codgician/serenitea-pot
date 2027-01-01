@@ -100,7 +100,7 @@ in
       networkConfig = {
         DNSDefaultRoute = false;
         KeepConfiguration = "yes";
-        MulticastDNS = false; # @compass local-names-mdns
+        MulticastDNS = false; # Queries would reach another network. @compass local-names-mdns
       };
     };
 

@@ -90,7 +90,7 @@ in
         ++ cfg.scrapeConfigs.extraConfigs;
     };
 
-    # @compass alerts-from-grafana
+    # The services that this host is meant to keep running. @compass alerts-from-grafana
     environment.etc."${textfileDir}/services.prom" = lib.mkIf cfg.scrapeConfigs.host {
       source = pkgs.runCommand "services.prom" { nativeBuildInputs = [ pkgs.python3 ]; } ''
         python3 ${./expected-services.py} ${config.environment.etc."systemd/system".source} > $out

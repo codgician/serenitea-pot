@@ -100,6 +100,7 @@ in
     })
 
     {
+      # Its own login leaves the consoles open, so Authelia guards all of it.
       # @compass service-auth-via-authelia
       codgician.services.nginx.reverseProxies.gns3-server = {
         domains = [ "miliastra.${lib.codgician.zone}" ];

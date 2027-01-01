@@ -23,7 +23,7 @@
 	<integer>0x6</integer>
 	<key>Kernel</key>
 	<dict>
-		<!-- Adds an isb to mmu_kvtop_wpreflight, before it reads PAR_EL1. @compass macos-missing-isb -->
+		<!-- Adds an isb to mmu_kvtop_wpreflight, before it reads PAR_EL1. Without it a Cortex-A720 gives a stale answer, and macOS panics when Finder copies a large application. -->
 		<key>Patch</key>
 		<array>
 			<dict>

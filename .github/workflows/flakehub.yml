@@ -17,7 +17,8 @@ jobs:
       - uses: "DeterminateSystems/flakehub-push@main"
         with:
           name: "codgician/serenitea-pot"
-          # @compass flakehub-version-per-run
+          # By default FlakeHub numbers a release by its commit count, and rejects a number it has
+          # seen. A rewritten branch repeats one. The run ID is new for each push.
           tag: "v0.1.${{ github.run_id }}+rev-${{ github.sha }}"
           visibility: "public"
           include-output-paths: false

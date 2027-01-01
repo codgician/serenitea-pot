@@ -23,7 +23,7 @@
     };
 
     system = {
-      auto-upgrade.enable = false; # @compass hosts-follow-main
+      auto-upgrade.enable = false; # It upgrades with paimon. @compass hosts-follow-main
       common.inChina = true;
       impermanence.enable = true;
     };

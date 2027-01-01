@@ -18,7 +18,8 @@ in
     }) gpuDevs;
 
     autoStart = true;
-    # @compass lego-killed-leaves-challenge
+    # Boot waits for nahida's ACME orders. The default of 1min kills it in the middle of one and
+    # leaves its challenge records behind.
     timeoutStartSec = "30min";
     ephemeral = true;
     privateNetwork = true;
@@ -56,7 +57,8 @@ in
   };
 
   systemd.services."container@nahida" = {
-    # @compass nahida-switches-in-place
+    # So that long sessions in nahida survive a deployment. restartIfChanged = false would leave it
+    # on a system that paimon may delete.
     reloadIfChanged = true;
 
     # Work in the lab runs out of memory before paimon does

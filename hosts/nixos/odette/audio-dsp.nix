@@ -11,8 +11,8 @@ in
     })
   ];
 
-  # @compass odette-stock-audio
-  # @compass odette-audio-processed-only
+  # Runs in an unpatched WirePlumber. Programs get only the processed speakers and microphone.
+  # @compass odette-stock-audio @compass odette-audio-processed-only
   services.pipewire.wireplumber = {
     extraLadspaPackages = [ pkgs.redrix.cras-dsp ];
     extraConfig."51-redrix-audio" = {

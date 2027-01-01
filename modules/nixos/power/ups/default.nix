@@ -199,7 +199,7 @@ in
       schedulerRules = (import ./sched.nix { inherit config pkgs lib; }).outPath;
     };
 
-    # @compass alerts-from-grafana
+    # Grafana decides about the alerts. @compass alerts-from-grafana
     services.prometheus.exporters.nut = lib.mkIf config.codgician.services.prometheus.enable {
       enable = true;
       listenAddress = "127.0.0.1";

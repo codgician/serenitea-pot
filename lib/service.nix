@@ -18,7 +18,8 @@
       };
     };
 
-  # `systemd.services` of the units that connect to the unit `dep`.
+  # `systemd.services` of the units that connect to the unit `dep`. They do not require it, because
+  # one failed first start of `dep` would then cancel theirs for good.
   # @compass dependencies-retry-at-runtime
   mkUnitDependency =
     dep: units:

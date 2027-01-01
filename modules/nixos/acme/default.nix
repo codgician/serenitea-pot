@@ -76,7 +76,8 @@ in
           domain = name;
           email = "codgician@outlook.com";
           environmentFile = config.sops.secrets.${zone.credential}.path;
-          # @compass acme-reissue-and-limits
+          # Changing the provider, key type, server or account reissues every certificate on every
+          # host, and Let's Encrypt allows five a week for the same domains.
           inherit (zone) dnsProvider;
           group = with config.services.nginx; lib.mkIf enable user;
           inherit (cert) reloadServices;

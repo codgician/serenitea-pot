@@ -160,7 +160,8 @@ static void cras_run(LADSPA_Handle handle, unsigned long frames) {
     return;
   }
 
-  /* Flush subnormal values to zero, as CRAS does. @compass rtkit-realtime-limit */
+  /* Flush subnormal values to zero, as CRAS does. They are slow, and the kernel
+     kills a real-time thread that runs too long. @compass rtkit-realtime-limit */
   const unsigned int host_mxcsr = _mm_getcsr();
   _mm_setcsr(host_mxcsr | 0x8040);
   for (unsigned long offset = 0; offset < frames;) {

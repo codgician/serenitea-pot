@@ -157,7 +157,9 @@ in
         animation-time = 0.2;
         hide-delay = 0.2;
         show-delay = 0.0;
-        require-pressure-to-show = false; # @compass dock-opens-without-pressure
+        # Pushing would hold the pointer at the edge between two monitors that stand one above the
+        # other.
+        require-pressure-to-show = false;
 
         # Appearance
         dash-max-icon-size = lib.hm.gvariant.mkInt32 48;

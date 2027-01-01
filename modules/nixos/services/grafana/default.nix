@@ -284,7 +284,7 @@ in
             }
           ];
 
-          # @compass alerts-from-grafana
+          # Modules declare their alerts next to their metrics. @compass alerts-from-grafana
           alerting = lib.mkIf (cfg.provision.prometheus.enable && cfg.provision.alerts != { }) {
             rules.settings.groups = [
               {

@@ -12,8 +12,7 @@ let
 
   # The Authelia portal, asked over this host's own upstream for its site, or
   # by a name that is looked up while nginx runs.
-  # @compass dependencies-declared-to-provider
-  # @compass nginx-resolves-names-at-start
+  # @compass dependencies-declared-to-provider @compass nginx-resolves-names-at-start
   portal = rec {
     inherit (cfg.reverseProxies.authelia-main) domains proxyPass;
     domain = builtins.head domains;
@@ -482,6 +481,7 @@ let
     quic = true;
     kTLS = true;
     acmeRoot = null;
+    # When an upstream fails, nginx logs the whole URL and cannot mask it.
     # @compass nginx-logs-omit-secrets
     extraConfig = lib.optionalString (vhost.secretQuery || vhost.secretPaths != [ ]) ''
       error_log stderr crit;
@@ -601,7 +601,7 @@ in
 
         commonHttpConfig = lib.mkMerge [
           (lib.mkBefore ''
-            # @compass nginx-logs-omit-secrets
+            # The logs leave out queries and secret paths. @compass nginx-logs-omit-secrets
             map $upstream_response_time $upstream_time_or_zero {
               "-" 0;
               default $upstream_response_time;
@@ -687,6 +687,7 @@ in
         nginx.enable = true;
       };
 
+      # nixpkgs requires nginx here, and one failed start of it would keep the exporter down.
       # @compass dependencies-retry-at-runtime
       systemd.services.prometheus-nginx-exporter = {
         requires = lib.mkForce [ ];

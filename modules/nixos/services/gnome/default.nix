@@ -259,7 +259,7 @@ in
                         chown gnome-remote-desktop:gnome-remote-desktop ${keyFile} ${certFile}
                       fi
 
-                      # @compass grdctl-system-logs-password
+                      # Not `grdctl --system`, which writes the password to the journal.
                       password=$(tr -d '\r\n' < ${lib.escapeShellArg passwordFile})
                       runuser -u gnome-remote-desktop -- env HOME=${stateDir} \
                         grdctl rdp set-credentials ${lib.escapeShellArg remoteLoginUser} "$password"
@@ -269,12 +269,13 @@ in
             }";
           };
 
-          # @compass grd-misses-nvidia-libraries
+          # Finds NVIDIA's encoder. Drop it once nixpkgs has
+          # https://github.com/NixOS/nixpkgs/pull/607553.
           systemd.user.services.gnome-remote-desktop.environment.LD_LIBRARY_PATH = "/run/opengl-driver/lib";
           systemd.user.services.gnome-remote-desktop-handover.environment.LD_LIBRARY_PATH =
             "/run/opengl-driver/lib";
 
-          # @compass gdm-remote-display-needs-polkit
+          # GDM's own rule lets only its headless sessions open a remote display.
           security.polkit.extraConfig = ''
             polkit.addRule(function(action, subject) {
               if (action.id === "org.gnome.displaymanager.displayfactory.manage-user-displays" &&

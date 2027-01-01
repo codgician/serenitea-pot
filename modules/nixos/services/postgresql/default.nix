@@ -11,7 +11,8 @@ in
 {
   options.codgician.services.postgresql = {
     enable = lib.mkEnableOption "PostgreSQL";
-    # @compass state-versions-follow-release
+    # null follows system.stateVersion. A new major version starts an empty cluster in its own data
+    # directory, so run upgrade-pg-cluster before switching. @compass state-versions-follow-release
     package = lib.mkPackageOption pkgs "postgresql" {
       nullable = true;
       default = null;
@@ -34,7 +35,7 @@ in
 
     zfsOptimizations = lib.mkEnableOption "Optimization for ZFS.";
 
-    # @compass dependencies-declared-to-provider
+    # Access and start order follow from `units`. @compass dependencies-declared-to-provider
     databases = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule (
@@ -97,7 +98,7 @@ in
         }) (lib.attrNames cfg.databases);
       };
 
-      # @compass nixos-postgresql-target
+      # postgresql.service is up before its databases exist, the target is not.
       systemd.services = lib.mkMerge (
         map (database: lib.codgician.mkUnitDependency "postgresql.target" database.request.units) (
           lib.attrValues cfg.databases

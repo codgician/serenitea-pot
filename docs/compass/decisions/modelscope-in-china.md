@@ -1,6 +1,5 @@
 ---
 date: 2026-12-27
-facts: [modelscope-incomplete-mirror]
 ---
 
 # modelscope-in-china

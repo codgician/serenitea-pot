@@ -21,7 +21,7 @@
     "ondelay = ${toString onDelay}"
     "offdelay = ${toString offDelay}"
     "override.battery.charge.low = ${toString batteryLow}"
-    "ignorelb" # @compass nut-override-needs-ignorelb
+    "ignorelb" # Otherwise the UPS decides when its battery is low, whatever the override says.
   ]
   ++ (lib.optional (product != null) "product = \"${product}\"")
   ++ (lib.optional (serial != null) "serial = \"${serial}\"");

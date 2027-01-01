@@ -232,7 +232,8 @@ in
               discoverability = "required";
               user_verification = "required";
             };
-            # @compass authelia-without-fido-metadata
+            # Authelia 4.39 does not start when the FIDO Alliance's metadata is missing or expired,
+            # and then nobody can log in anywhere.
             metadata = {
               enabled = false;
               validate_entry = false;

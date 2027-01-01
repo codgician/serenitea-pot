@@ -36,7 +36,9 @@
     kernelModules = [
       "kvm-amd"
     ];
-    # @compass paimon-inbox-mlx5
+    # For the kernel's own mlx5 driver. NVIDIA's DOCA-OFED broke vDPA and needs patches for each
+    # kernel. nixpkgs leaves NET_TC_SKB_EXT unset, and offload is then off without an error.
+    # From the host's own package set, never from pkgs.unstable.
     # @compass matching-packages-from-one-set
     kernelPackages = pkgs.linuxPackagesFor (
       pkgs.linux_7_3.override {
@@ -83,7 +85,8 @@
 
   # Specify boot-0 as the primary ESP partition
   boot.loader.efi.efiSysMountPoint = "/boot-0";
-  # @compass both-esps-installed
+  # Not copied from /boot-0 by an activation script: auto-upgrade runs `nixos-rebuild boot`, which
+  # skips those and would leave /boot-1 one generation behind.
   boot.lanzaboote.extraEfiSysMountPoints = [ "/boot-1" ];
 
   # Mount efi partitions at boot
@@ -136,7 +139,7 @@
     enable = true;
     targets = [ "0000:81:00.0" ];
     rtx4090dExperimental = true;
-    # @compass gpu-unlock-outside-initrd
+    # Its firmware adds 70 MB to every initrd, and two kernels then no longer fit the ESPs.
     initrd = false;
   };
 
@@ -148,7 +151,7 @@
     images."0000:81:00.0" = ./vbios.bin;
   };
 
-  # Limit nvidia GPU TDP
+  # Limit nvidia GPU TDP. 425 W made the card hotter and QEngine at most 3 % faster.
   systemd.services.nvidia-gpu-config = {
     description = "Configure NVIDIA GPU";
     wantedBy = [ "multi-user.target" ];

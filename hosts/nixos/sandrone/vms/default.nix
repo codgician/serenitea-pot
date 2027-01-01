@@ -48,7 +48,8 @@ let
   };
 in
 {
-  codgician.virtualization.libvirt.enable = true; # @compass macos-on-libvirt
+  # As on the other hosts with virtual machines. @compass macos-on-libvirt
+  codgician.virtualization.libvirt.enable = true;
   environment.systemPackages = [
     raiden-ei-ctl
     reims-ctl-cix
@@ -57,7 +58,7 @@ in
   virtualisation.libvirtd.qemu = {
     runAsRoot = false;
     # The devices are the GPU, its shared memory, and the video decoder and encoder.
-    # @compass reims-vgpu-compile-process
+    # No sandbox: the GPU compiles large kernels in a process of its own, which libvirt's forbids.
     verbatimConfig = ''
       seccomp_sandbox = 0
       cgroup_device_acl = [
@@ -78,6 +79,7 @@ in
   # raiden-ei, a macOS machine.
   sops.secrets."raiden-ei-ecid" = { };
   # Its serial numbers and addresses, as a configuration of the firmware's.
+  # They never change, so that Apple sees the same Mac at every start.
   # @compass raiden-ei-poses-as-mac
   sops.secrets."raiden-ei-identity".owner = "qemu-libvirtd";
   sops.templates."raiden-ei.xml" = {
@@ -110,7 +112,8 @@ in
       };
       "${images}/cache".d = directory;
       "${images}/reims-ctl".d = directory;
-      # @compass udmabuf-list-limit
+      # A 4K screen of macOS is in more than the 1,024 pieces that udmabuf joins by default, and
+      # every picture of it would be copied.
       "/sys/module/udmabuf/parameters/list_limit".w.argument = "4096";
     };
 
@@ -118,11 +121,12 @@ in
     {
       definition = config.sops.templates."raiden-ei.xml".path;
       active = true;
-      restart = false; # @compass macos-on-libvirt
+      restart = false; # A restart would cut the power. @compass macos-on-libvirt
     }
   ];
 
-  # @compass raiden-ei-always-on
+  # Starts it again when QEMU has died. libvirt's on_crash covers only a panic in the guest, and
+  # nothing but this hook hears of the rest. @compass raiden-ei-always-on
   virtualisation.libvirtd.hooks.qemu.raiden-ei = pkgs.writeShellScript "raiden-ei-hook" ''
     if [ "$1 $2 $4" = "raiden-ei release crashed" ]; then
       ${lib.getExe' config.systemd.package "systemctl"} restart --no-block raiden-ei-restart.service
@@ -154,7 +158,7 @@ in
     after = [ "network-online.target" ];
   };
   networking.networkmanager = {
-    # @compass networkmanager-profiles-after-start
+    # Otherwise NetworkManager gives this interface a profile of its own before ours is loaded.
     settings.main.no-auto-default = "interface-name:enp49s0";
 
     ensureProfiles.profiles = {

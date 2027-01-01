@@ -72,9 +72,12 @@ in
         pkgs.python3Packages.huggingface-hub
       ];
       # `hf download` prints the path of the snapshot, the cached one when the
-      # Hub is unreachable. KV format: @compass seppia-kv-format-fallback
-      # Prompt chunks and restore points: @compass glimmer-engine-speed
-      # No disk cache: @compass seppia-idle-sessions
+      # Hub is unreachable.
+      # - KV format: without one, Seppia falls back to as few as 2 bits when memory is short, and
+      #   only its log says so.
+      # - Prompt chunks and restore points: faster with about four agents, but only together.
+      #   @compass glimmer-engine-speed
+      # - No disk cache: with it every session waits whenever one of them finishes a turn.
       script = ''
         model=$(hf download --quiet ${lib.escapeShellArg cfg.model})
         drafter=$(hf download --quiet ${lib.escapeShellArg cfg.drafter})

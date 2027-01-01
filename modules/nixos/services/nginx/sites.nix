@@ -8,13 +8,13 @@ in
   codgician.services.nginx.reverseProxies = {
     bubbles = {
       domains = [ "bubbles.${zone}" ];
-      # @compass nginx-logs-omit-secrets
+      # Its password is in the query. @compass nginx-logs-omit-secrets
       secretQuery = true;
     };
 
     hass = {
       domains = [ "hass.${zone}" ];
-      # @compass nginx-logs-omit-secrets
+      # Whoever knows one of these addresses is let in. @compass nginx-logs-omit-secrets
       secretPaths = [
         "/api/webhook/"
         "/api/hassio_ingress/"

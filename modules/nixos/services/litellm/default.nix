@@ -115,6 +115,7 @@ let
     "XAI_OAUTH_TOKEN_DIR" = "${tokenDir}/xai";
     "REDIS_URL" = "unix://${redisSocketPath}";
     GOOGLE_AI_PLAN_TOKEN_DIR = "${tokenDir}/google-ai-plan";
+    # Deliberately poses as openclaw; not a mistake to correct.
     GOOGLE_AI_PLAN_USER_AGENT = "openclaw/${pkgs.llm-agents.openclaw.version}";
   }
   // lib.optionalAttrs cfg.adminUi.enable {
@@ -196,7 +197,7 @@ in
 
     image = lib.mkOption {
       type = lib.types.str;
-      # @compass litellm-from-own-fork
+      # Built in codgician/forkit. Patches for LiteLLM go there, not into overlays/.
       default = "ghcr.io/codgician/litellm:my";
       description = "Container image used by the `container` backend.";
     };

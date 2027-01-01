@@ -24,7 +24,7 @@ in
         # PCIe AER (SERR) events from kernel tracing, and persist them to
         # /var/lib/rasdaemon/ras-mc_event.db for later inspection via
         # `ras-mc-ctl db --errors` / `ras-mc-ctl db --summary`.
-        # @compass rasdaemon-on-bare-metal
+        # For machines that report such errors: not for virtual machines, containers or sandrone.
         hardware.rasdaemon = {
           enable = true;
           record = true;

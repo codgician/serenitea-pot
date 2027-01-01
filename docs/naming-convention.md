@@ -16,4 +16,4 @@ Host names are named after terms from [Genshin Impact](https://genshin.hoyoverse
 
 ## Public service subdomains
 
-Public service subdomains under `lib.codgician.zone` also prefer terms from Genshin Impact (locations, artifacts, concepts) related to the service's role, rather than the underlying software name (`@compass genshin-subdomains`). Well-known protocol or functional labels (`auth`, `cache`, `git`, `matrix`, `turn`, `books`, `fin`, `amt`, `hass`) are kept as exceptions.
+Public service subdomains under `lib.codgician.zone` also prefer terms from Genshin Impact (locations, artifacts, concepts) related to the service's role, rather than the underlying software name: renaming a service later takes new certificates, DNS records and OIDC settings. Well-known protocol or functional labels (`auth`, `cache`, `git`, `matrix`, `turn`, `books`, `fin`, `amt`, `hass`, `bubbles`, `saw`, `voice`) are kept as exceptions.

@@ -48,7 +48,7 @@ in
       IPv6DuplicateAddressDetection = 0;
       # Accept Router Advertisements even with forwarding enabled (needed for gateway discovery)
       IPv6AcceptRA = true;
-      MulticastDNS = false; # @compass local-names-mdns
+      MulticastDNS = false; # This link is public. @compass local-names-mdns
     };
     # Static IPv6 address from Tencent Cloud
     addresses = [

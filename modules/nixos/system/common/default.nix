@@ -30,8 +30,8 @@ in
     };
   };
 
-  # Defaults for every link of networkd, including those a host defines itself
-  # @compass networkd-mdns-off-by-default
+  # Defaults for every link of networkd, including those a host defines itself.
+  # networkd turns mDNS off on each link whose file does not mention it.
   options.systemd.network.networks = lib.mkOption {
     type =
       with lib.types;
@@ -53,7 +53,9 @@ in
     # SSH in initrd for emergency remote access (e.g., disk unlock)
     # Usage: ssh -p 2222 root@<host> "zfs load-key <pool> && exit"
     # Enable per-host with: boot.initrd.network.ssh.enable = true;
-    # @compass public-initrd-ssh-key
+    # The host key is public on purpose, so that every host can enable this without setup. Only
+    # authorizedKeys lets anyone in, but someone on the network could pose as the host and catch
+    # the passphrase.
     boot.initrd.network.ssh = {
       port = lib.mkDefault 2222;
       hostKeys = [ ./initrd_ssh_host_ed25519_key ];
@@ -101,7 +103,7 @@ in
     };
     services.pulseaudio.enable = lib.mkIf cfg.audio.enable false;
 
-    # @compass dependencies-retry-at-runtime
+    # Slow enough never to reach systemd's start limit. @compass dependencies-retry-at-runtime
     systemd.settings.Manager.DefaultRestartSec = "5s";
 
     # Enable resolved

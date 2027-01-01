@@ -42,7 +42,7 @@
     openssl
   ];
 
-  power.sleep.computer = "never"; # @compass raiden-ei-always-on
+  power.sleep.computer = "never"; # Other devices reach it at any time. @compass raiden-ei-always-on
 
   system.defaults = {
     dock = {
@@ -78,17 +78,20 @@
 
     CustomUserPreferences."com.apple.assistant.support"."Assistant Enabled" = false; # Siri
 
-    SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false; # @compass macos-guest-upgrade
+    # It cannot upgrade itself. sandrone does that from outside. @compass macos-guest-upgrade
+    SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false;
 
     CustomSystemPreferences = {
-      # @compass macos-on-libvirt
+      # It boots with patches made for the macOS on its disk, so nothing may replace macOS's own
+      # code. @compass macos-on-libvirt
       "/Library/Preferences/com.apple.SoftwareUpdate" = {
         AutomaticDownload = false;
         CriticalUpdateInstall = false;
         SplatEnabled = false; # Background Security Improvements
       };
 
-      # @compass raiden-ei-partial-sip
+      # BlueBubbles needs this for its Private API. Removing the line does not undo it: set it to
+      # false. @compass raiden-ei-partial-sip
       "/Library/Preferences/com.apple.security.libraryvalidation.plist".DisableLibraryValidation = true;
     };
   };

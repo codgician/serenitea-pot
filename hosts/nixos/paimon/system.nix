@@ -3,6 +3,7 @@
   codgician = {
     services = {
       nats = {
+        # Never reachable from the internet: it carries commands for remote terminals.
         # @compass nats-private
         enable = true;
         openFirewall = true;
@@ -63,14 +64,15 @@
         cacheDir = "/xpool/llm/llm-cache";
       };
 
-      # @compass glimmer-quality-first
+      # Slower than the other engines, but it fixed the most bugs. @compass glimmer-quality-first
       seppia = {
         enable = true;
         dataDir = "/xpool/llm/seppia";
         model = "satellitedown/Muse-Glimmer-1.5-30B-NVFP4-Abliterated";
         drafter = "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant";
         contextLength = 1048576;
-        # Raise it once sessions are read again often: @compass seppia-idle-sessions
+        # GiB of RAM for sessions that lost their place on the GPU. Raise it once they are read
+        # again often.
         idleSessionMemory = 16;
       };
 

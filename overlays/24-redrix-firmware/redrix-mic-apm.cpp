@@ -10,7 +10,12 @@
 #include <cstdio>
 #include <memory>
 
-// ChromeOS's noise cancellation. @compass odette-chromeos-noise-model
+// ChromeOS's own noise cancellation. It removes typing, which WebRTC's leaves.
+// It is closed, and a crash in it stops all sound, because it runs inside
+// WirePlumber. Style transfer, ChromeOS's second step, is left out: it removes
+// no noise and drops everything above 12 kHz. Our gain comes after the library,
+// because ChromeOS's order clips loud speech. Compare with ChromeOS only while
+// Studio-style mic is turned on there.
 extern "C" status plugin_processor_create_nc(plugin_processor **out,
                                              const plugin_processor_config *config);
 
@@ -22,7 +27,8 @@ constexpr float output_noise_ceiling_dbfs = -50.0f;
 enum Port { InputLeft, InputRight, OutputLeft, OutputRight, VolumeLeft,
             VolumeRight, Latency, PortCount };
 
-// Flush subnormal values to zero, as CRAS does. @compass rtkit-realtime-limit
+// Flush subnormal values to zero, as CRAS does. They are slow, and the kernel
+// kills a real-time thread that runs too long. @compass rtkit-realtime-limit
 class FlushSubnormals {
   const unsigned host_mxcsr = _mm_getcsr();
 

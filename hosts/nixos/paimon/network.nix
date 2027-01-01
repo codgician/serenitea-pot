@@ -32,6 +32,8 @@ in
       pf0Device = "sys-subsystem-net-devices-${getPfName 0}.device";
     in
     {
+      # The card logs `firmware internal error` while this runs, and `devlink health` then stays in
+      # `error` until the next boot. Offload and SR-IOV work all the same.
       description = "Configure Mellanox ConnectX-6 Dx multiport eSwitch and SR-IOV VFs";
       wantedBy = [ pf0Device ];
       bindsTo = [ pf0Device ];

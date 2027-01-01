@@ -1,7 +1,7 @@
 ---
 date: 2026-12-26
 principles: [upstream-first]
-facts: [rtkit-realtime-limit, redrix-amplifier-safe-gain]
+facts: [rtkit-realtime-limit]
 specs: [odette-audio-processed-only, odette-audio-no-echo-cancellation]
 ---
 

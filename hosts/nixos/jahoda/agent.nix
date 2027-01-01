@@ -27,9 +27,9 @@
   };
 
   # A desktop on no monitor, which the owner joins over RDP. The rule of GDM that allows it goes by
-  # the name of this unit. While he has another desktop, the unit waits for its end.
+  # the name of this unit. GDM's own unit of that name never starts on NixOS, because it requires
+  # gdm.service, which NixOS masks. While he has another desktop, the unit waits for its end.
   # @compass jahoda-desktop-at-boot
-  # @compass gdm-headless-unit-on-nixos
   systemd.services."gnome-headless-session@codgi" = {
     description = "Desktop of codgi without a monitor";
     wantedBy = [ "graphical.target" ];
@@ -55,7 +55,6 @@
 
   # When a desktop ends, GNOME would restart the bus of the user. That disconnects the keyring and
   # the agents, and it kills a login that takes the place of the desktop above.
-  # @compass gnome-session-restarts-bus
   systemd.user.services.gnome-session-restart-dbus.enable = false;
 
   # Programs that wait for the broker see its name on the bus as soon as it can run.
