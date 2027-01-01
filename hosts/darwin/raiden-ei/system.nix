@@ -76,7 +76,13 @@
       AppleMetricUnits = 1;
     };
 
-    CustomUserPreferences."com.apple.assistant.support"."Assistant Enabled" = false; # Siri
+    CustomUserPreferences = {
+      "com.apple.assistant.support"."Assistant Enabled" = false; # Siri
+
+      # A blinking cursor on the lock screen holds back most of a wallpaper that moves, in Screen
+      # Sharing's High Performance type. @compass macos-cursor-over-moving-wallpaper
+      "com.apple.Accessibility".PrefersNonBlinkingCursorIndicator = true;
+    };
 
     # It cannot upgrade itself. sandrone does that from outside. @compass macos-guest-upgrade
     SoftwareUpdate.AutomaticallyInstallMacOSUpdates = false;
