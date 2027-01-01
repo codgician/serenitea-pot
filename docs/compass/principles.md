@@ -48,3 +48,9 @@ When one part needs another, the configuration says so where tooling can read it
 A service gets over passing trouble by itself, and trouble that does not pass reaches the operator. Prefer a design that carries on after a reboot or a late dependency to one that needs someone to step in, and never trade a visible failure for a silent one.
 
 - Boundary: Not at the price of lost data or wrong answers. Then a service stops instead of carrying on.
+
+## dual-stack
+
+Network rules, fixes and services work over IPv6 as well as over IPv4, even when IPv4 alone would do for today's clients.
+
+- Boundary: Where a device or a service does not support IPv6 itself.
