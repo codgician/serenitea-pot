@@ -71,7 +71,7 @@ let
       model_alias_map = routing.aliasMap;
       request_timeout = requestTimeout;
       stream = true;
-      # @compass antigravity-second-tier
+      # @compass antigravity-explicit-only
       custom_provider_map = [
         {
           provider = "google-ai-plan";
@@ -135,7 +135,7 @@ let
     "ANTIGRAVITY_TOKEN_DIR" = "${tokenDir}/antigravity";
     "REDIS_URL" = "unix://${redisSocketPath}";
     GOOGLE_AI_PLAN_TOKEN_DIR = "${tokenDir}/google-ai-plan";
-    # @compass antigravity-second-tier
+    # @compass antigravity-explicit-only
     GOOGLE_AI_PLAN_USER_AGENT = "openclaw/${pkgs.llm-agents.openclaw.version}";
   }
   // lib.optionalAttrs cfg.adminUi.enable {

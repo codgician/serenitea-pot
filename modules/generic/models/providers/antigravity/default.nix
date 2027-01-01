@@ -49,9 +49,11 @@ in
           reasoning_effort_levels = spec.reasoningEfforts;
         };
       };
+    # Qualified names keep Antigravity out of shared gemini-* groups; request
+    # antigravity/<name> to use it. Fallback for ordinary names goes to paid google/.
     models = lib.mapAttrs' (
       name: reasoningEfforts:
-      lib.nameValuePair name {
+      lib.nameValuePair "antigravity/${name}" {
         path = name;
         inherit reasoningEfforts;
         cost = {
