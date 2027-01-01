@@ -51,6 +51,6 @@ A service gets over passing trouble by itself, and trouble that does not pass re
 
 ## dual-stack
 
-Network rules, fixes and services work over IPv6 as well as over IPv4, even when IPv4 alone would do for today's clients.
+Network rules cover IPv6 as well as IPv4, even when IPv4 alone would be enough for now.
 
 - Boundary: Where a device or a service does not support IPv6 itself.
