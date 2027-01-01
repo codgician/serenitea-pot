@@ -8,6 +8,6 @@ date: 2026-12-30
 
 The Windows virtual machine is gone, and so are the programs for private use, such as chat, mail, music and game streaming.
 
-**Cost & rejected.** Work that needs Windows takes another machine. A desktop without a monitor, built as a module of its own, was too big a first step. A laptop of the agent's own at home was put off: the sessions would have to be synchronised all the time, and it would need the VPN, which signs in through a browser. That laptop would hold nothing but the work account. jahoda still has personal keys of the owner and a tunnel into his home, so these have to go, or out of the agent's reach, before it reads what other people write without him watching.
+**Cost & rejected.** Work that needs Windows takes another machine. A desktop without a monitor, built as a module of its own, was too big a first step. A laptop of the agent's own at home was put off: the sessions would have to be synchronised all the time, and it would need the VPN, which signs in through a browser. That laptop would hold nothing but the work account. What the agents may do on jahoda is decided outside this repository.
 
 **Reopen if.** The agent often needs Windows, or the owner no longer works with agents on jahoda.
