@@ -1,11 +1,7 @@
 { lib, pkgs, ... }:
 let
   heic = pkgs.fetchurl {
-    # The archive often refuses Nix with HTTP 429, so it comes second.
-    urls = [
-      "https://cdn.dynamicwallpaper.club/wallpapers/zt6aeujg1pn/Furina.heic"
-      "https://web.archive.org/web/20240727142306if_/https://cdn.dynamicwallpaper.club/wallpapers/zt6aeujg1pn/Furina.heic"
-    ];
+    url = "https://media.githubusercontent.com/media/codgician/assets/refs/heads/main/images/wallpapers/genshin-furina.heic";
     sha256 = "1n8ckyhkbsadilwx171kyw44ivp0z7dhz837p1f5jy3zh811bab6";
   };
   # GNOME's glycin rejects this HEIC (unspecified CICP primaries); it holds a dark (-1) and a light (-2) image.
