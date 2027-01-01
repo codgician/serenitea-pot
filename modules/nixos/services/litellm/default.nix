@@ -71,15 +71,10 @@ let
       model_alias_map = routing.aliasMap;
       request_timeout = requestTimeout;
       stream = true;
-      # @compass antigravity-explicit-only
       custom_provider_map = [
         {
           provider = "google-ai-plan";
           custom_handler = "google_ai_plan_provider.handler";
-        }
-        {
-          provider = "antigravity";
-          custom_handler = "antigravity_provider.handler";
         }
       ];
     };
@@ -94,20 +89,6 @@ let
     };
     model_list = routing.modelList;
   };
-
-  # agy's User-Agent; Blaze embeds the changelist (cl) in the agy binary.
-  # `lib.getExe` is a wrapper script; the changelist lives in the wrapped binary.
-  antigravityUserAgentEnv =
-    let
-      agy = pkgs.llm-agents.antigravity-cli;
-      agyBinary = "${agy}/bin/.agy-wrapped";
-    in
-    with pkgs.stdenv.hostPlatform.go;
-    pkgs.runCommand "antigravity-user-agent.env" { } ''
-      cl=$(grep -a -o -E 'changelist [0-9]+ with baseline' ${agyBinary} | head -n 1 | cut -d ' ' -f 2)
-      [[ $cl =~ ^[0-9]+$ ]] || { echo "no changelist in ${agyBinary}" >&2; exit 1; }
-      echo "ANTIGRAVITY_USER_AGENT=antigravity/cli/${agy.version} (aidev_client; os_type=${GOOS}; arch=${GOARCH}; cl=$cl; auth_method=consumer)" > $out
-    '';
 
   # The container reaches Redis and PostgreSQL through sockets mounted from the host.
   redisSocketPath = config.codgician.services.redis.instances.${serviceName}.result.socket;
@@ -132,10 +113,8 @@ let
     "GITHUB_COPILOT_TOKEN_DIR" = "${tokenDir}/github";
     "CHATGPT_TOKEN_DIR" = "${tokenDir}/chatgpt";
     "XAI_OAUTH_TOKEN_DIR" = "${tokenDir}/xai";
-    "ANTIGRAVITY_TOKEN_DIR" = "${tokenDir}/antigravity";
     "REDIS_URL" = "unix://${redisSocketPath}";
     GOOGLE_AI_PLAN_TOKEN_DIR = "${tokenDir}/google-ai-plan";
-    # @compass antigravity-explicit-only
     GOOGLE_AI_PLAN_USER_AGENT = "openclaw/${pkgs.llm-agents.openclaw.version}";
   }
   // lib.optionalAttrs cfg.adminUi.enable {
@@ -263,8 +242,6 @@ in
           "gemini-api-key"
           "google-ai-plan-oauth-client-id"
           "google-ai-plan-oauth-client-secret"
-          "antigravity-oauth-client-id"
-          "antigravity-oauth-client-secret"
           "deepseek-api-key"
           "nvidia-nim-api-key"
           "vllm-api-key"
@@ -281,8 +258,6 @@ in
           GEMINI_API_KEY=${config.sops.placeholder."gemini-api-key"}
           GOOGLE_AI_PLAN_OAUTH_CLIENT_ID=${config.sops.placeholder."google-ai-plan-oauth-client-id"}
           GOOGLE_AI_PLAN_OAUTH_CLIENT_SECRET=${config.sops.placeholder."google-ai-plan-oauth-client-secret"}
-          ANTIGRAVITY_OAUTH_CLIENT_ID=${config.sops.placeholder."antigravity-oauth-client-id"}
-          ANTIGRAVITY_OAUTH_CLIENT_SECRET=${config.sops.placeholder."antigravity-oauth-client-secret"}
           DEEPSEEK_API_KEY=${config.sops.placeholder."deepseek-api-key"}
           NVIDIA_NIM_API_KEY=${config.sops.placeholder."nvidia-nim-api-key"}
           HOSTED_VLLM_API_KEY=${config.sops.placeholder."vllm-api-key"}
@@ -311,7 +286,6 @@ in
         DynamicUser = lib.mkForce false;
         User = user;
         Group = group;
-        EnvironmentFile = [ antigravityUserAgentEnv ];
       };
 
       sops.templates."litellm-env".restartUnits = [ "litellm.service" ];
@@ -359,7 +333,6 @@ in
           "${(pkgs.formats.yaml { }).generate "config.yaml" settings}:/config.yaml:ro"
           "${hooksDir}/claude_oauth_hook.py:/claude_oauth_hook.py:ro"
           "${hooksDir}/google_ai_plan_provider.py:/google_ai_plan_provider.py:ro"
-          "${hooksDir}/antigravity_provider.py:/antigravity_provider.py:ro"
           "${cfg.stateDir}:/config"
           "${dirOf redisSocketPath}:${dirOf redisSocketPath}:ro"
         ]
@@ -379,7 +352,6 @@ in
         inherit environment;
         environmentFiles = [
           config.sops.templates."litellm-env".path
-          antigravityUserAgentEnv
         ];
       };
     })

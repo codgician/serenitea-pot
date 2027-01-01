@@ -48,7 +48,6 @@ let
   # is tried first in LiteLLM): subscriptions/quotas before metered APIs.
   tierOrder = [
     "google-ai-plan"
-    "antigravity"
     "claude-oauth"
     "claude-api"
     "github"
@@ -94,30 +93,9 @@ let
   };
 
   # Group policies replace, rather than merge with, the shared policy in LiteLLM.
-  modelGroupRetryPolicies =
-    lib.genAttrs (map (model: model.model_name) (
-      builtins.filter (model: model.model_info.mode == "image_generation") modelList
-    )) (_: retryPolicy // { TimeoutErrorRetries = 0; })
-    //
-      lib.genAttrs
-        (map (model: model.model_name) (
-          # Antigravity 403/429s are terminal or locally quarantined by the hook;
-          # the router must not retry them. Only qualified routes (litellm_params
-          # model `antigravity/<name>`); image_generation keeps its own policy.
-          builtins.filter (
-            model:
-            lib.hasPrefix "antigravity/" (model.litellm_params.model or "")
-            && model.model_info.mode != "image_generation"
-          ) modelList
-        ))
-        (
-          _:
-          retryPolicy
-          // {
-            RateLimitErrorRetries = 0;
-            TimeoutErrorRetries = 0;
-          }
-        );
+  modelGroupRetryPolicies = lib.genAttrs (map (model: model.model_name) (
+    builtins.filter (model: model.model_info.mode == "image_generation") modelList
+  )) (_: retryPolicy // { TimeoutErrorRetries = 0; });
 in
 {
   inherit
