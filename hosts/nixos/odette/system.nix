@@ -147,25 +147,28 @@ in
     dconf.settings."org/gnome/shell/keybindings".show-screenshot-ui = [ "XF86Launch5" ];
 
     home.stateVersion = "26.11";
-    home.packages = with pkgs; [
-      yubikey-manager
-      yubico-piv-tool
-      unstable.cider-2
-      unstable.splayer-next
-      telegram-desktop
-      nextcloud-talk-desktop
-      element-desktop
-      discord
-      voxtype-onnx
-      moonlight-qt
-      gimp
-      chatgpt
-      azure-cli
-      musescore
-    ] ++ (with pkgs.nur.repos.codgician; [
-      pippin
-      nanokvm-usb
-    ]);
+    home.packages =
+      with pkgs;
+      [
+        yubikey-manager
+        yubico-piv-tool
+        unstable.cider-2
+        unstable.splayer-next
+        telegram-desktop
+        nextcloud-talk-desktop
+        element-desktop
+        discord
+        voxtype-onnx
+        moonlight-qt
+        gimp
+        chatgpt
+        azure-cli
+        musescore
+      ]
+      ++ (with pkgs.nur.repos.codgician; [
+        pippin
+        nanokvm-usb
+      ]);
   };
 
   # @compass odette-networkmanager-only
