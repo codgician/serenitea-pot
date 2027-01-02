@@ -606,11 +606,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798794333,
-        "narHash": "sha256-OZQhbxM/VJUpxCbIW0GP7Cnf7KJzlonvBD/U45GZ24c=",
+        "lastModified": 1798880027,
+        "narHash": "sha256-4/V8pWyYf0bheJhtYUzoBrWmFS/druZF2ECeRFZKp94=",
         "owner": "codgician",
         "repo": "nur-packages",
-        "rev": "39338c26ae6b7743fc6a67b06a16635547b9be7d",
+        "rev": "a9af904815c0b6cb3a0d6bc40467ca7b411fe3ab",
         "type": "github"
       },
       "original": {

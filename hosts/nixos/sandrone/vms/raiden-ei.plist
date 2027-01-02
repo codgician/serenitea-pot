@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The model that macOS says it runs on. @compass raiden-ei-poses-as-mac -->
+	<!-- The model that macOS says it runs on. Apple's server takes no Messages from a virtual machine's. @compass raiden-ei-poses-as-mac -->
 	<key>DeviceTree</key>
 	<dict>
 		<key>/</key>
@@ -33,18 +33,6 @@
 				<data>IHgI1QF0ONUiQhvVgQAANwEsQLMgvECSwANf1gAAgNLAA1/W</data>
 				<key>Replace</key>
 				<data>IHgI1d8/A9UBdDjVIkIb1T8AQPIBLECzILxAkgAAn5rAA1/W</data>
-			</dict>
-		</array>
-		<!-- Has a driver of reims-vgpu-guest tell the services of an Apple Account that this is no VM. @compass raiden-ei-poses-as-mac -->
-		<key>Redirect</key>
-		<array>
-			<dict>
-				<key>Identifier</key>
-				<string>com.apple.kernel</string>
-				<key>Sysctl</key>
-				<string>kern.hv_vmm_present</string>
-				<key>To</key>
-				<string>_rgfx_vm_present</string>
 			</dict>
 		</array>
 	</dict>
