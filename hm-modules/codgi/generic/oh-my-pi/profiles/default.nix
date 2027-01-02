@@ -1,7 +1,7 @@
 { lib, agents }:
 let
   commonProfile = {
-    composer.shape = "box";
+    composer.shape = "band";
     personality = "pragmatic";
 
     modelRoles.web = "web/exa";
@@ -9,7 +9,7 @@ let
     statusLine.preset = "full";
     tools.approvalMode = "yolo";
     isolation.backend = "auto";
-    secrets.enabled = true;
+    secrets.enabled = "on";
     task = {
       batch = true;
       maxConcurrency = 8;
@@ -20,12 +20,9 @@ let
       agentAdvisor.task = "off";
       showResolvedModelBadge = true;
     };
-    async.enabled = true;
     skills = {
       enabled = true;
       enableSkillCommands = true;
-      enableCodexUser = false;
-      enableClaudeUser = false;
       enableClaudeProject = true;
       enablePiUser = false;
       enablePiProject = true;
