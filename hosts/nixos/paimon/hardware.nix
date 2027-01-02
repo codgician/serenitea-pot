@@ -129,7 +129,7 @@
     open = true;
     nvidiaSettings = true;
     # Keep this selection in sync with hosts/nixos/nahida/hardware.nix.
-    package = config.boot.kernelPackages.nvidiaPackages.new_feature;
+    package = config.boot.kernelPackages.nvidiaPackages.latest;
   };
 
   # Only the host's modified 48GB RTX 4090 D; leave the VFIO GPUs untouched.
