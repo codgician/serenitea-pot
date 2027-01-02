@@ -6,8 +6,13 @@
 }:
 
 let
-  gpuBdf = "0000:81:00.0";
-  gpuTargets = [ gpuBdf ];
+  hostGpuBdf = "0000:81:00.0";
+  vfioGpuBdf = "0000:82:00.0";
+  vfioGpuPmPaths = [
+    "/sys/bus/pci/devices/${vfioGpuBdf}/.."
+    "/sys/bus/pci/devices/${vfioGpuBdf}"
+    "/sys/bus/pci/devices/0000:82:00.1"
+  ];
 in
 {
   # TPM2-based ZFS root unlock
@@ -58,7 +63,13 @@ in
     kernelParams = [
       "video=VGA-1:1440x900@60"
       "fbcon=map:0"
-      "vfio-pci.ids=10de:2783,10de:22bc,10de:25b8,10de:2291"
+      # Omit 10de:2783 (4070 SUPER) here so stage 2 gpu-unlock runs before vfio-pci binds it;
+      # keep idle D3 off so VFIO idle/VM shutdown does not drop AON unlock state.
+      "vfio-pci.ids=10de:22bc,10de:25b8,10de:2291"
+      "vfio_pci.disable_idle_d3=1"
+      "gpu_unlock.ad104_experimental=1"
+      # Resize 4090 D BAR1 to 64 GiB natively after gpu_unlock advertises bit 16.
+      "nvidia.NVreg_EnableResizableBar=1"
       "amd_pstate=active"
       "hugepagesz=1G"
       "default_hugepagesz=1G"
@@ -71,10 +82,7 @@ in
       "amd_iommu_intr=vapic"
     ];
 
-    extraModulePackages = with config.boot.kernelPackages; [
-      mstflint_access
-      (callPackage pkgs.bar1-layout-rootport { })
-    ];
+    extraModulePackages = with config.boot.kernelPackages; [ mstflint_access ];
 
     zfs = {
       extraPools = [
@@ -140,12 +148,14 @@ in
     package = config.boot.kernelPackages.nvidiaPackages.latest;
   };
 
-  # Only the host's modified 48GB RTX 4090 D; leave the VFIO GPUs untouched.
-  # NUR supplies the module and matching firmware. The first test needs a
-  # cold boot before NVIDIA binds the card.
+  # Unlock the host's 48GB RTX 4090 D and guoba's passthrough RTX 4070 SUPER
+  # before udev/nvidia bind; leave the A2000 untouched.
   hardware.gpu-unlock = {
     enable = true;
-    targets = gpuTargets;
+    targets = [
+      hostGpuBdf
+      vfioGpuBdf
+    ];
     rtx4090dExperimental = true;
     # Its firmware adds 70 MB to every initrd, and two kernels then no longer fit the ESPs.
     initrd = false;
@@ -155,38 +165,21 @@ in
     };
   };
 
-  # Assign 64 GiB BAR1 after gpu_unlock advertises it: keeps stock BAR1 if
-  # capability is absent, or holds targets unbound if layout fails.
+  # Pre-assign vfio-pci to the 4070 SUPER so host nvidia can never grab it even
+  # if gpu_unlock fails; bind vfio-pci with D3cold disabled right after unlock.
   systemd.services.gpu-unlock = {
-    path = [ pkgs.kmod ];
+    preStart = ''
+      set -eu
+      printf 'vfio-pci\n' > "/sys/bus/pci/devices/${vfioGpuBdf}/driver_override"
+    '';
     postStart = ''
       set -eu
-      targets=${lib.escapeShellArg (lib.concatStringsSep "," gpuTargets)}
-      for bdf in ${lib.escapeShellArgs gpuTargets}; do
-        read -r mask < "/sys/bus/pci/devices/$bdf/resource1_resize"
-        if (( (0x$mask & 0x10000) == 0 )); then
-          echo "bar1-layout: $bdf 64 GiB BAR1 capability not advertised; keeping stock BAR1" >&2
-          exit 1
-        fi
+      for dev in ${lib.escapeShellArgs vfioGpuPmPaths}; do
+        printf '0\n' > "$dev/d3cold_allowed"
+        printf 'on\n' > "$dev/power/control"
       done
-      for bdf in ${lib.escapeShellArgs gpuTargets}; do
-        printf 'bar1-layout-hold\n' > "/sys/bus/pci/devices/$bdf/driver_override"
-      done
-      if ! modprobe bar1_layout_rootport "targets=$targets" commit=1; then
-        echo 'bar1-layout: layout failed; leaving targets unbound' >&2
-        exit 1
-      fi
-      for bdf in ${lib.escapeShellArgs gpuTargets}; do
-        { read -r _; read -r start end _; } < "/sys/bus/pci/devices/$bdf/resource"
-        if (( end - start + 1 != 64 * 1024 * 1024 * 1024 )); then
-          echo "bar1-layout: $bdf BAR1 is not 64 GiB; leaving targets unbound" >&2
-          exit 1
-        fi
-      done
-      for bdf in ${lib.escapeShellArgs gpuTargets}; do
-        printf '\n' > "/sys/bus/pci/devices/$bdf/driver_override"
-        echo "bar1-layout: $bdf BAR1 is 64 GiB; releasing driver handoff"
-      done
+      printf '%s\n' ${lib.escapeShellArg vfioGpuBdf} > /sys/bus/pci/drivers_probe
+      test -e "/sys/bus/pci/drivers/vfio-pci/${vfioGpuBdf}"
     '';
   };
 
@@ -195,7 +188,7 @@ in
   # supplies the module and the driver patch.
   hardware.nvidia-vbios-override = {
     enable = true;
-    images.${gpuBdf} = ./vbios.bin;
+    images.${hostGpuBdf} = ./vbios.bin;
   };
 
   # Limit nvidia GPU TDP. 425 W made the card hotter and QEngine at most 3 % faster.
@@ -227,7 +220,15 @@ in
 
   powerManagement = {
     cpuFreqGovernor = "powersave";
-    powertop.enable = true;
+    powertop = {
+      enable = true;
+      # Keep powertop --auto-tune from re-enabling runtime PM on the unlocked VFIO GPU.
+      postStart = ''
+        for dev in ${lib.escapeShellArgs vfioGpuPmPaths}; do
+          printf 'on\n' > "$dev/power/control"
+        done
+      '';
+    };
   };
 
   # Configure energy_performance_preference and lower scaling_min_freq floor.
