@@ -4,6 +4,11 @@
   pkgs,
   ...
 }:
+
+let
+  gpuBdf = "0000:81:00.0";
+  gpuTargets = [ gpuBdf ];
+in
 {
   # TPM2-based ZFS root unlock
   # Generate credential: nix run .#mkzfscreds -- zroot > zroot.cred
@@ -66,7 +71,10 @@
       "amd_iommu_intr=vapic"
     ];
 
-    extraModulePackages = with config.boot.kernelPackages; [ mstflint_access ];
+    extraModulePackages = with config.boot.kernelPackages; [
+      mstflint_access
+      (callPackage pkgs.bar1-layout-rootport { })
+    ];
 
     zfs = {
       extraPools = [
@@ -137,10 +145,49 @@
   # cold boot before NVIDIA binds the card.
   hardware.gpu-unlock = {
     enable = true;
-    targets = [ "0000:81:00.0" ];
+    targets = gpuTargets;
     rtx4090dExperimental = true;
     # Its firmware adds 70 MB to every initrd, and two kernels then no longer fit the ESPs.
     initrd = false;
+    package = config.boot.kernelPackages.callPackage pkgs.gpu-unlock-bar1 { };
+    firmwarePackage = pkgs.callPackage pkgs.gpu-unlock-firmware-bar1 {
+      gpu-unlock = config.hardware.gpu-unlock.package;
+    };
+  };
+
+  # Assign 64 GiB BAR1 after gpu_unlock advertises it: keeps stock BAR1 if
+  # capability is absent, or holds targets unbound if layout fails.
+  systemd.services.gpu-unlock = {
+    path = [ pkgs.kmod ];
+    postStart = ''
+      set -eu
+      targets=${lib.escapeShellArg (lib.concatStringsSep "," gpuTargets)}
+      for bdf in ${lib.escapeShellArgs gpuTargets}; do
+        read -r mask < "/sys/bus/pci/devices/$bdf/resource1_resize"
+        if (( (0x$mask & 0x10000) == 0 )); then
+          echo "bar1-layout: $bdf 64 GiB BAR1 capability not advertised; keeping stock BAR1" >&2
+          exit 1
+        fi
+      done
+      for bdf in ${lib.escapeShellArgs gpuTargets}; do
+        printf 'bar1-layout-hold\n' > "/sys/bus/pci/devices/$bdf/driver_override"
+      done
+      if ! modprobe bar1_layout_rootport "targets=$targets" commit=1; then
+        echo 'bar1-layout: layout failed; leaving targets unbound' >&2
+        exit 1
+      fi
+      for bdf in ${lib.escapeShellArgs gpuTargets}; do
+        { read -r _; read -r start end _; } < "/sys/bus/pci/devices/$bdf/resource"
+        if (( end - start + 1 != 64 * 1024 * 1024 * 1024 )); then
+          echo "bar1-layout: $bdf BAR1 is not 64 GiB; leaving targets unbound" >&2
+          exit 1
+        fi
+      done
+      for bdf in ${lib.escapeShellArgs gpuTargets}; do
+        printf '\n' > "/sys/bus/pci/devices/$bdf/driver_override"
+        echo "bar1-layout: $bdf BAR1 is 64 GiB; releasing driver handoff"
+      done
+    '';
   };
 
   # Restore the 4090 D's missing P5/P3/P2 levels: GSP loads the board's own
@@ -148,7 +195,7 @@
   # supplies the module and the driver patch.
   hardware.nvidia-vbios-override = {
     enable = true;
-    images."0000:81:00.0" = ./vbios.bin;
+    images.${gpuBdf} = ./vbios.bin;
   };
 
   # Limit nvidia GPU TDP. 425 W made the card hotter and QEngine at most 3 % faster.
