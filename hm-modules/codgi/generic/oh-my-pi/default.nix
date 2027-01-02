@@ -30,8 +30,12 @@ let
       ompInputs+=("$ompConfig")
     fi
     ompInputs+=(${yamlFormat.generate "omp-${name}-config.yml" profiles.${name}."config.yml"})
-    ompMerged=$(${lib.getExe pkgs.yq-go} eval-all '. as $item ireduce ({}; . * $item)' "''${ompInputs[@]}")
-    run ${pkgs.coreutils}/bin/install -D -m 644 <(printf '%s\n' "$ompMerged") "$ompConfig"
+    # A regular file, not <(...) or stdin: on macOS, coreutils' install refuses
+    # to copy from those, which aborts the rest of the activation.
+    ompMerged=$(mktemp)
+    ${lib.getExe pkgs.yq-go} eval-all '. as $item ireduce ({}; . * $item)' "''${ompInputs[@]}" > "$ompMerged"
+    run ${pkgs.coreutils}/bin/install -D -m 644 "$ompMerged" "$ompConfig"
+    rm -f "$ompMerged"
   '';
 
   mkProfileFiles =
